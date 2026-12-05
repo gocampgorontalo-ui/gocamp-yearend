@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GoCamp Gorontalo — Event Akhir Tahun</title>
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -208,17 +209,18 @@
         <div class="field-block">
           <label class="field-title" for="robloxUsername">Username Roblox (Ketik atau Scan Barcode/QR) <span class="req">*</span></label>
           <div class="scan-row">
-            <input type="text" id="robloxUsername" required placeholder="Contoh: gocamp_gorontalo" />
+            <input type="text" id="robloxUsername" required placeholder="Contoh: Constelation444" />
             <button type="button" class="btn btn-scan" id="toggleScanBtn">Scan QR Roblox</button>
           </div>
           <div id="qrReaderWrap">
             <div style="font-size: 0.84rem; margin-bottom: 6px; color: #1e40af;">
-              Arahkan kamera ke QR Roblox atau pilih file gambar QR:
+              Arahkan kamera ke QR Roblox atau pilih file gambar QR (disarankan gambar/crop fokus ke kotak QR):
             </div>
             <div id="qrReader"></div>
             <div style="margin-top: 8px;">
               <input type="file" id="qrFileInput" accept="image/*" />
             </div>
+            <div id="qrScanStatus" style="font-size: 0.82rem; color: #4b5563; margin-top: 6px;"></div>
           </div>
         </div>
 
@@ -514,7 +516,6 @@
     }
 
     async function clearThisDeviceLock(alsoUnbindDatabase = false) {
-      // Selalu bersihkan penyimpanan lokal terlebih dahulu agar UI langsung terbuka
       try { localStorage.removeItem(DEVICE_LOCK_KEY); } catch {}
       try { setCookie(DEVICE_LOCK_KEY, "", -1); } catch {}
       try { await saveToIndexedDB(DEVICE_LOCK_KEY, ""); } catch {}
@@ -755,13 +756,67 @@
       document.getElementById("donorFieldWrap").style.display = willDonateCheckbox.checked ? "block" : "none";
     });
 
+    // === PARSER & SCANNER QR ROBLOX YANG DISEMPURNAKAN ===
+    const qrScanStatusEl = document.getElementById("qrScanStatus");
+
     function parseRobloxQr(decodedText) {
-      const text = decodedText.trim();
-      const userIdMatch = text.match(/roblox\.com\/users\/(\d+)/i);
-      if (userIdMatch) return "ID:" + userIdMatch[1];
+      const text = String(decodedText || "").trim();
+      if (!text) return "";
+
+      // Jika di dalam teks QR terdapat @username Roblox
       const atMatch = text.match(/@([a-zA-Z0-9_]{3,20})/);
       if (atMatch) return atMatch[1];
+
+      // Jika QR berupa URL profil Roblox
+      const userIdMatch = text.match(/roblox\.com\/users\/(\d+)/i);
+      if (userIdMatch) return "UserID:" + userIdMatch[1];
+
+      // Jika hasil scan hanya deretan angka/kode profil QR Roblox
+      if (/^\d+$/.test(text)) {
+        return "QRCode:" + text;
+      }
+
       return text;
+    }
+
+    function loadImageElement(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = reject;
+          img.src = String(reader.result);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function decodeWithJsQrCanvas(img, cropRect = null, contrast = 1.0) {
+      if (typeof window.jsQR !== "function") return null;
+      const sx = cropRect ? Math.max(0, Math.floor(img.width * cropRect.x)) : 0;
+      const sy = cropRect ? Math.max(0, Math.floor(img.height * cropRect.y)) : 0;
+      const sw = cropRect ? Math.min(img.width - sx, Math.floor(img.width * cropRect.w)) : img.width;
+      const sh = cropRect ? Math.min(img.height - sy, Math.floor(img.height * cropRect.h)) : img.height;
+
+      const maxDim = 900;
+      const scale = Math.min(1, maxDim / Math.max(sw, sh));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.floor(sw * scale));
+      canvas.height = Math.max(1, Math.floor(sh * scale));
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      if (contrast !== 1.0) {
+        ctx.filter = `contrast(${contrast}) brightness(1.05)`;
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const result = window.jsQR(imageData.data, imageData.width, imageData.height, {
+        inversionAttempts: "attemptBoth"
+      });
+      return result ? result.data : null;
     }
 
     async function stopScanner() {
@@ -776,6 +831,7 @@
 
     document.getElementById("toggleScanBtn").addEventListener("click", async () => {
       const wrap = document.getElementById("qrReaderWrap");
+      qrScanStatusEl.textContent = "";
       if (wrap.style.display === "block") {
         await stopScanner();
         wrap.style.display = "none";
@@ -786,29 +842,70 @@
       try {
         await html5QrScanner.start(
           { facingMode: "environment" },
-          { fps: 15, qrbox: { width: 220, height: 220 } },
+          { fps: 15, qrbox: { width: 230, height: 230 } },
           async (decodedText) => {
-            document.getElementById("robloxUsername").value = parseRobloxQr(decodedText);
+            const parsed = parseRobloxQr(decodedText);
+            document.getElementById("robloxUsername").value = parsed;
+            qrScanStatusEl.textContent = `Terbaca: ${parsed} (cek & sesuaikan username Roblox jika perlu).`;
             await stopScanner();
             wrap.style.display = "none";
           },
           () => {}
         );
         isScanning = true;
-      } catch {}
+      } catch {
+        qrScanStatusEl.textContent = "Kamera tidak aktif; silakan upload gambar QR di bawah atau ketik username manual.";
+      }
     });
 
     document.getElementById("qrFileInput").addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
+      qrScanStatusEl.textContent = "Memindai gambar QR...";
       await stopScanner();
-      const fileScanner = new Html5Qrcode("qrReader");
+
+      let decodedText = "";
+
+      // Coba 1: html5-qrcode langsung pada file
       try {
-        const decodedText = await fileScanner.scanFile(file, true);
-        document.getElementById("robloxUsername").value = parseRobloxQr(decodedText);
-        document.getElementById("qrReaderWrap").style.display = "none";
-      } catch {
-        alert("QR Code tidak terbaca pada gambar.");
+        const fileScanner = new Html5Qrcode("qrReader");
+        decodedText = await fileScanner.scanFile(file, true);
+      } catch {}
+
+      // Coba 2: jsQR dengan beberapa area crop (screenshot penuh, bagian tengah QR, kontras tinggi)
+      if (!decodedText) {
+        try {
+          const img = await loadImageElement(file);
+          const candidates = [
+            null,
+            { x: 0.1, y: 0.4, w: 0.8, h: 0.4 },
+            { x: 0.15, y: 0.42, w: 0.7, h: 0.36 },
+            { x: 0.05, y: 0.05, w: 0.9, h: 0.9 }
+          ];
+          const contrasts = [1.0, 1.5, 2.0];
+
+          for (const crop of candidates) {
+            for (const c of contrasts) {
+              const found = decodeWithJsQrCanvas(img, crop, c);
+              if (found) {
+                decodedText = found;
+                break;
+              }
+            }
+            if (decodedText) break;
+          }
+        } catch {}
+      }
+
+      if (decodedText) {
+        const parsed = parseRobloxQr(decodedText);
+        document.getElementById("robloxUsername").value = parsed;
+        qrScanStatusEl.textContent = `QR berhasil dibaca (${parsed}). Pastikan username Roblox sesuai sebelum kirim.`;
+        setTimeout(() => {
+          document.getElementById("qrReaderWrap").style.display = "none";
+        }, 700);
+      } else {
+        qrScanStatusEl.textContent = "Gambar QR belum terbaca (karena sudut miring/avatar di tengah). Silakan crop fokus ke kotak QR atau ketik username Roblox secara manual.";
       }
     });
 

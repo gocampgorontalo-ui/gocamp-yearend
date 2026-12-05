@@ -99,6 +99,15 @@
       border: 1px dashed #93c5fd;
     }
     #qrReader { width: 100%; max-width: 320px; margin: 0 auto; }
+    .locked-notice {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      padding: 16px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      line-height: 1.5;
+    }
     .saweria-box {
       margin-top: 14px;
       padding: 14px;
@@ -153,7 +162,7 @@
       <div style="font-size: 0.92rem; line-height: 1.6; color: #374151;">
         <strong>Waktu Acara:</strong> 26 Desember 2026<br />
         <strong>Lokasi:</strong> Century Beach Resort, Gorontalo<br />
-        <strong>Catatan Privasi:</strong> Form terpakai 2SV jadi aman.
+        <strong>Catatan Privasi:</strong> Form terpakai 2SV &amp; 1 Device = 1 Pendaftaran.
       </div>
     </div>
 
@@ -168,6 +177,13 @@
 
     <!-- Form Pendaftaran -->
     <div class="card">
+      <!-- Notifikasi saat device sudah pernah daftar -->
+      <div id="deviceLockedBox" class="locked-notice" style="display: none;">
+        <strong>Perangkat Ini Sudah Terdaftar!</strong><br />
+        Satu perangkat (HP/PC) hanya diperbolehkan mengisi form <strong>1 kali</strong> untuk mencegah spam.
+        <div id="registeredSummary" style="margin-top: 6px; font-weight: 600;"></div>
+      </div>
+
       <form id="registerForm" class="form-grid" autocomplete="off">
         <div class="hp-field" aria-hidden="true">
           <input type="text" id="websiteTrap" tabindex="-1" />
@@ -276,7 +292,7 @@
       <div id="adminLoginErr" class="msg-err" style="display: none;"></div>
 
       <div id="adminDashboard" style="display: none;">
-        <!-- Kontrol Global: Atur Jumlah Pengisi, Refresh Link & Lock -->
+        <!-- Kontrol Global: Atur Jumlah Pengisi, Reset Kunci Device Admin, Refresh Link & Lock -->
         <div class="admin-toolbar">
           <div class="scan-row">
             <label style="font-size: 0.85rem; font-weight: 700;">Atur Angka Counter:</label>
@@ -285,6 +301,7 @@
             <button type="button" class="btn btn-muted" id="resetAutoCountBtn">Mode Auto</button>
           </div>
           <div class="scan-row">
+            <button type="button" class="btn btn-scan" id="unlockThisDeviceBtn">Reset Kunci Device Ini</button>
             <button type="button" class="btn btn-warn" id="refreshLinkBtn">Refresh Link &amp; Data</button>
             <button type="button" class="btn btn-muted" id="logoutAdminBtn">Kunci Panel</button>
           </div>
@@ -362,7 +379,116 @@
     const publicPlayerCountEl = document.getElementById("publicPlayerCount");
     const adminPlayersBody = document.getElementById("adminPlayersBody");
     const saweriaLink = document.getElementById("saweriaLink");
+    const form = document.getElementById("registerForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const deviceLockedBox = document.getElementById("deviceLockedBox");
+    const registeredSummary = document.getElementById("registeredSummary");
     saweriaLink.href = SAWERIA_URL;
+
+    // === SISTEM PENGUNCIAN 1 DEVICE = 1 PENDAFTARAN ===
+    const DEVICE_ID_KEY = "gocamp_device_uid_2026";
+    const DEVICE_LOCK_KEY = "gocamp_device_registered_2026";
+
+    function generateDeviceFingerprint() {
+      const raw = [
+        navigator.userAgent,
+        navigator.language,
+        screen.width + "x" + screen.height,
+        Intl.DateTimeFormat().resolvedOptions().timeZone || ""
+      ].join("|");
+      let hash = 0;
+      for (let i = 0; i < raw.length; i++) {
+        hash = ((hash << 5) - hash) + raw.charCodeAt(i);
+        hash |= 0;
+      }
+      return "dev_" + Math.abs(hash).toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+    }
+
+    function setCookie(name, value, days) {
+      const expires = new Date(Date.now() + days * 864e5).toUTCString();
+      document.cookie = `${name}=${encodeURIComponent(value)}; expires=${expires}; path=/; SameSite=Lax`;
+    }
+
+    function getCookie(name) {
+      const match = document.cookie.match(new RegExp("(^| )" + name + "=([^;]+)"));
+      return match ? decodeURIComponent(match[2]) : null;
+    }
+
+    function saveToIndexedDB(key, val) {
+      try {
+        const req = indexedDB.open("gocamp_lock_db", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("kv");
+        req.onsuccess = () => {
+          const tx = req.result.transaction("kv", "readwrite");
+          tx.objectStore("kv").put(val, key);
+        };
+      } catch {}
+    }
+
+    function readFromIndexedDB(key) {
+      return new Promise((resolve) => {
+        try {
+          const req = indexedDB.open("gocamp_lock_db", 1);
+          req.onupgradeneeded = () => req.result.createObjectStore("kv");
+          req.onsuccess = () => {
+            const tx = req.result.transaction("kv", "readonly");
+            const getReq = tx.objectStore("kv").get(key);
+            getReq.onsuccess = () => resolve(getReq.result || null);
+            getReq.onerror = () => resolve(null);
+          };
+          req.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+
+    async function getOrCreateDeviceId() {
+      let id = localStorage.getItem(DEVICE_ID_KEY) || getCookie(DEVICE_ID_KEY) || (await readFromIndexedDB(DEVICE_ID_KEY));
+      if (!id) {
+        id = generateDeviceFingerprint();
+      }
+      localStorage.setItem(DEVICE_ID_KEY, id);
+      setCookie(DEVICE_ID_KEY, id, 365);
+      saveToIndexedDB(DEVICE_ID_KEY, id);
+      return id;
+    }
+
+    const currentDeviceId = await getOrCreateDeviceId();
+
+    function applyDeviceLockUI(locked, username = "") {
+      const inputs = form.querySelectorAll("input, textarea, button");
+      inputs.forEach((el) => {
+        el.disabled = locked;
+      });
+      if (locked) {
+        deviceLockedBox.style.display = "block";
+        registeredSummary.textContent = username ? `Akun terdaftar dari perangkat ini: ${username}` : "";
+      } else {
+        deviceLockedBox.style.display = "none";
+        registeredSummary.textContent = "";
+      }
+    }
+
+    async function lockThisDevice(username) {
+      localStorage.setItem(DEVICE_LOCK_KEY, username);
+      setCookie(DEVICE_LOCK_KEY, username, 365);
+      saveToIndexedDB(DEVICE_LOCK_KEY, username);
+      applyDeviceLockUI(true, username);
+    }
+
+    async function clearThisDeviceLock() {
+      localStorage.removeItem(DEVICE_LOCK_KEY);
+      setCookie(DEVICE_LOCK_KEY, "", -1);
+      saveToIndexedDB(DEVICE_LOCK_KEY, "");
+      applyDeviceLockUI(false);
+    }
+
+    // Cek status lock saat halaman pertama kali dibuka
+    const initialLocalLock = localStorage.getItem(DEVICE_LOCK_KEY) || getCookie(DEVICE_LOCK_KEY) || (await readFromIndexedDB(DEVICE_LOCK_KEY));
+    if (initialLocalLock) {
+      applyDeviceLockUI(true, initialLocalLock);
+    }
 
     function escapeHtml(text) {
       const div = document.createElement("div");
@@ -386,12 +512,27 @@
       updateCounterDisplay();
     });
 
-    // Pantau data player secara real-time
+    // Pantau data player secara real-time & sinkronkan kunci device dengan database
     const qPlayers = query(playersCol, orderBy("created_at", "desc"));
-    onSnapshot(qPlayers, (snapshot) => {
+    onSnapshot(qPlayers, async (snapshot) => {
       realCount = snapshot.size;
       playersList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
       updateCounterDisplay();
+
+      // Cek apakah device_id ini ada di Firestore
+      const matchedDevice = playersList.find((p) => p.device_id === currentDeviceId);
+      if (matchedDevice) {
+        await lockThisDevice(matchedDevice.roblox_username);
+      } else if (initialLocalLock) {
+        // Jika data dari device ini sudah di-kick oleh admin di Firestore, buka kembali aksesnya
+        const stillExistsByName = playersList.some(
+          (p) => String(p.roblox_username || "").toLowerCase() === String(initialLocalLock).toLowerCase()
+        );
+        if (!stillExistsByName) {
+          await clearThisDeviceLock();
+        }
+      }
+
       if (isAdmin) {
         renderAdminTable();
       }
@@ -500,6 +641,12 @@
       document.getElementById("adminLoginBox").style.display = "flex";
     });
 
+    // Reset Kunci Device Admin (untuk keperluan testing admin)
+    document.getElementById("unlockThisDeviceBtn").addEventListener("click", async () => {
+      await clearThisDeviceLock();
+      showAdminNotice("Kunci perangkat ini telah dibuka kembali.");
+    });
+
     // Atur Angka Jumlah Pengisi Form oleh Admin
     document.getElementById("applyCountBtn").addEventListener("click", async () => {
       const raw = document.getElementById("customCountInput").value;
@@ -588,9 +735,7 @@
       }
     });
 
-    // Submit Form dengan Anti-Spam & Duplikat Check
-    const form = document.getElementById("registerForm");
-    const submitBtn = document.getElementById("submitBtn");
+    // Submit Form dengan Proteksi 1 Device = 1 Kali Daftar
     const statusMsg = document.getElementById("statusMsg");
     const saweriaBox = document.getElementById("saweriaBox");
 
@@ -601,9 +746,10 @@
 
       if (document.getElementById("websiteTrap").value !== "") return;
 
-      const lastSubmit = Number(localStorage.getItem("gocamp_last_submit") || 0);
-      if (Date.now() - lastSubmit < 60000) {
-        statusMsg.innerHTML = '<p class="msg-err">Tunggu 1 menit sebelum mendaftar lagi.</p>';
+      // Cek kunci lokal terlebih dahulu
+      const existingLock = localStorage.getItem(DEVICE_LOCK_KEY) || getCookie(DEVICE_LOCK_KEY) || (await readFromIndexedDB(DEVICE_LOCK_KEY));
+      if (existingLock) {
+        applyDeviceLockUI(true, existingLock);
         return;
       }
 
@@ -619,13 +765,22 @@
       const saran = document.getElementById("saran").value.trim();
 
       submitBtn.disabled = true;
-      submitBtn.textContent = "Menyimpan...";
+      submitBtn.textContent = "Memverifikasi perangkat...";
 
       try {
-        const isDuplicate = playersList.some(
+        // Cek di database apakah device_id ini sudah pernah daftar
+        const deviceUsed = playersList.some((item) => item.device_id === currentDeviceId);
+        if (deviceUsed) {
+          await lockThisDevice(robloxUsername);
+          statusMsg.innerHTML = '<p class="msg-err">Perangkat ini sudah pernah mendaftar sebelumnya.</p>';
+          return;
+        }
+
+        // Cek apakah Username Roblox sudah terdaftar
+        const isDuplicateUser = playersList.some(
           (item) => String(item.roblox_username || "").toLowerCase() === robloxUsername.toLowerCase()
         );
-        if (isDuplicate) {
+        if (isDuplicateUser) {
           statusMsg.innerHTML = '<p class="msg-err">Username Roblox ini sudah terdaftar.</p>';
           submitBtn.disabled = false;
           submitBtn.textContent = "Kirim Pendaftaran";
@@ -643,7 +798,8 @@
           parcel,
           will_donate: willDonate,
           donor_name: willDonate ? donorName || "Anonim" : null,
-          saran: saran || "-"
+          saran: saran || "-",
+          device_id: currentDeviceId
         };
 
         await addDoc(playersCol, {
@@ -660,9 +816,11 @@
           }).catch(() => {});
         }
 
-        localStorage.setItem("gocamp_last_submit", String(Date.now()));
+        // Kunci permanen perangkat ini setelah sukses mendaftar
+        await lockThisDevice(robloxUsername);
+
         statusMsg.innerHTML =
-          '<p class="msg-ok">Pendaftaran berhasil tersimpan di Database &amp; Spreadsheet!</p>';
+          '<p class="msg-ok">Pendaftaran berhasil tersimpan! Perangkat ini telah dikunci untuk mencegah pendaftaran ganda.</p>';
 
         if (willDonate) {
           saweriaBox.style.display = "block";
@@ -670,12 +828,8 @@
             window.open(SAWERIA_URL, "_blank", "noopener,noreferrer");
           }, 900);
         }
-
-        form.reset();
-        document.getElementById("donorFieldWrap").style.display = "none";
       } catch {
         statusMsg.innerHTML = '<p class="msg-err">Gagal menyimpan pendaftaran. Periksa konfigurasi Firebase.</p>';
-      } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = "Kirim Pendaftaran";
       }

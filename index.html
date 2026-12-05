@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GoCamp Gorontalo — Event Akhir Tahun</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f3f4f6;
+      color: #1f2937;
+      margin: 0;
+      padding: 20px 14px;
+    }
+    .container { max-width: 920px; margin: 0 auto; }
+    .banner {
+      background: linear-gradient(135deg, #be185d, #ec4899, #f59e0b);
+      color: #fff;
+      border-radius: 12px 12px 0 0;
+      padding: 24px 20px;
+      text-align: center;
+    }
+    .banner h1 { margin: 0; font-size: 1.8rem; }
+    .banner p { margin: 6px 0 0; font-size: 0.95rem; opacity: 0.95; }
+    .card {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .card.header-card { border-radius: 0 0 12px 12px; border-top: none; }
+    .counter-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #fdf2f8;
+      border: 1px solid #fbcfe8;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+    }
+    .counter-number { font-size: 1.8rem; font-weight: 800; color: #be185d; }
+    .form-grid { display: grid; gap: 14px; }
+    .field-block {
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 14px;
+      background: #fafafa;
+    }
+    label.field-title {
+      display: block;
+      font-weight: 700;
+      font-size: 0.94rem;
+      margin-bottom: 8px;
+      color: #111827;
+    }
+    .req { color: #dc2626; }
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    textarea,
+    select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.92rem;
+      background: #fff;
+    }
+    .scan-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .scan-row input { flex: 1 1 200px; }
+    .btn {
+      border: none;
+      border-radius: 6px;
+      padding: 9px 13px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-scan { background: #2563eb; color: #fff; }
+    .btn-submit { background: #111827; color: #fff; width: 100%; padding: 13px; font-size: 1rem; }
+    .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-warn { background: #d97706; color: #fff; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-save { background: #15803d; color: #fff; }
+    .btn-muted { background: #e5e7eb; color: #111827; }
+    .radio-group, .check-group { display: grid; gap: 8px; font-size: 0.93rem; }
+    .radio-group label, .check-group label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    #qrReaderWrap {
+      margin-top: 10px;
+      display: none;
+      background: #fff;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px dashed #93c5fd;
+    }
+    #qrReader { width: 100%; max-width: 320px; margin: 0 auto; }
+    .saweria-box {
+      margin-top: 14px;
+      padding: 14px;
+      background: #fffbeb;
+      border: 1px solid #f59e0b;
+      border-radius: 8px;
+    }
+    .saweria-btn {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 9px 15px;
+      background: #d97706;
+      color: #fff;
+      text-decoration: none;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+    .msg-ok { color: #15803d; font-weight: 700; margin-top: 10px; }
+    .msg-err { color: #b91c1c; font-weight: 700; margin-top: 10px; }
+    .admin-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 12px;
+    }
+    .table-wrap { overflow-x: auto; margin-top: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td {
+      padding: 8px 8px;
+      border-bottom: 1px solid #e5e7eb;
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { background: #f9fafb; font-weight: 700; }
+    .hp-field { position: absolute; left: -9999px; opacity: 0; height: 0; width: 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header Event -->
+    <div class="banner">
+      <h1>GoCamp Gorontalo</h1>
+      <p>Year-End &amp; fostering friendship</p>
+    </div>
+    <div class="card header-card">
+      <div style="font-size: 0.92rem; line-height: 1.6; color: #374151;">
+        <strong>Waktu Acara:</strong> 26 Desember 2026<br />
+        <strong>Lokasi:</strong> Century Beach Resort, Gorontalo<br />
+        <strong>Catatan Privasi:</strong> Form terpakai 2SV jadi aman.
+      </div>
+    </div>
+
+    <!-- Counter Jumlah Pengisi Form (Publik) -->
+    <div class="counter-box">
+      <div>
+        <strong>Jumlah Player Sudah Mengisi Form</strong>
+        <div style="font-size: 0.84rem; color: #6b7280;">Realtime Player</div>
+      </div>
+      <div class="counter-number" id="publicPlayerCount">0</div>
+    </div>
+
+    <!-- Form Pendaftaran -->
+    <div class="card">
+      <form id="registerForm" class="form-grid" autocomplete="off">
+        <div class="hp-field" aria-hidden="true">
+          <input type="text" id="websiteTrap" tabindex="-1" />
+        </div>
+
+        <div class="field-block">
+          <label class="field-title" for="nama">Nama <span class="req">*</span></label>
+          <input type="text" id="nama" required placeholder="Nama kamu" />
+        </div>
+
+        <div class="field-block">
+          <label class="field-title" for="robloxUsername">Username Roblox (Ketik atau Scan Barcode/QR) <span class="req">*</span></label>
+          <div class="scan-row">
+            <input type="text" id="robloxUsername" required placeholder="Contoh: gocamp_gorontalo" />
+            <button type="button" class="btn btn-scan" id="toggleScanBtn">Scan QR Roblox</button>
+          </div>
+          <div id="qrReaderWrap">
+            <div style="font-size: 0.84rem; margin-bottom: 6px; color: #1e40af;">
+              Arahkan kamera ke QR Roblox atau pilih file gambar QR:
+            </div>
+            <div id="qrReader"></div>
+            <div style="margin-top: 8px;">
+              <input type="file" id="qrFileInput" accept="image/*" />
+            </div>
+          </div>
+        </div>
+
+        <div class="field-block">
+          <label class="field-title" for="displayName">DisplayName In Game <span class="req">*</span></label>
+          <input type="text" id="displayName" required placeholder="Display Name di Roblox" />
+        </div>
+
+        <div class="field-block">
+          <label class="field-title">Bersama Partner???</label>
+          <div class="radio-group">
+            <label><input type="radio" name="partner" value="Ya, bersama partner" /> Ya, bersama partner</label>
+            <label><input type="radio" name="partner" value="Tidak, bersama teman" checked /> Tidak, bersama teman</label>
+          </div>
+        </div>
+
+        <div class="field-block">
+          <label class="field-title" for="grupInGame">Grup In Game (bagi yang ada grup) <span class="req">*</span></label>
+          <input type="text" id="grupInGame" required placeholder="Nama grup di game (atau '-' jika tidak ada)" />
+        </div>
+
+        <div class="field-block">
+          <label class="field-title">Nginap???? <span class="req">*</span></label>
+          <div class="radio-group">
+            <label><input type="radio" name="nginap" value="Ya" required /> Ya</label>
+            <label><input type="radio" name="nginap" value="Tidak" required /> Tidak</label>
+          </div>
+        </div>
+
+        <div class="field-block">
+          <label class="field-title">Disarankan untuk membawa Dana minimal 20rb!!! <span class="req">*</span></label>
+          <div class="check-group">
+            <label><input type="checkbox" id="parcelConfirm" required /> Siaaaaapppp</label>
+          </div>
+        </div>
+
+        <div class="field-block">
+          <label class="field-title">Donation GoCamp Gorontalo</label>
+          <p style="margin: 0 0 8px; font-size: 0.88rem; color: #4b5563;">
+            Semua Donasi Anda sangat membantu kami GoCamp Gorontalo!!!! (opsional)
+          </p>
+          <div class="check-group">
+            <label><input type="checkbox" id="willDonate" /> Ya, saya bersedia donasi sukarela lewat Saweria</label>
+          </div>
+          <div id="donorFieldWrap" style="display: none; margin-top: 10px;">
+            <input type="text" id="donorName" placeholder="Nama donatur di Saweria (opsional)" />
+          </div>
+        </div>
+
+        <div class="field-block">
+          <label class="field-title" for="saran">Share saran untuk kemajuan GoCamp Gorontalo</label>
+          <textarea id="saran" rows="3" placeholder="Tulis saran untuk GoCamp Gorontalo..."></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-submit" id="submitBtn">Kirim Pendaftaran</button>
+      </form>
+
+      <div id="statusMsg"></div>
+
+      <div id="saweriaBox" class="saweria-box" style="display: none;">
+        <strong>Terima Kasih Atas Dukunganmu untuk GoCamp Gorontalo!</strong>
+        <p style="margin: 6px 0 0; font-size: 0.92rem;">Klik tombol di bawah untuk membuka Saweria:</p>
+        <a id="saweriaLink" class="saweria-btn" href="https://saweria.co/gocampgorontalo" target="_blank" rel="noopener noreferrer">
+          Buka Saweria GoCamp Gorontalo
+        </a>
+      </div>
+    </div>
+
+    <!-- Admin Full Control Panel -->
+    <div class="card">
+      <h3 style="margin: 0 0 8px;">Admin Control Panel (Khusus Pemilik Akses)</h3>
+      <p style="margin: 0 0 10px; font-size: 0.85rem; color: #6b7280;">
+        Pemilik Akses hanyalah pengurus INTI.
+      </p>
+
+      <div id="adminLoginBox" class="scan-row">
+        <input type="password" id="adminPassInput" placeholder="Password Akses..." />
+        <button type="button" class="btn btn-scan" id="loginAdminBtn">Masuk Admin Panel</button>
+      </div>
+      <div id="adminLoginErr" class="msg-err" style="display: none;"></div>
+
+      <div id="adminDashboard" style="display: none;">
+        <!-- Kontrol Global: Atur Jumlah Pengisi, Refresh Link & Lock -->
+        <div class="admin-toolbar">
+          <div class="scan-row">
+            <label style="font-size: 0.85rem; font-weight: 700;">Atur Angka Counter:</label>
+            <input type="number" id="customCountInput" min="0" style="width: 95px;" placeholder="Auto" />
+            <button type="button" class="btn btn-save" id="applyCountBtn">Simpan Angka</button>
+            <button type="button" class="btn btn-muted" id="resetAutoCountBtn">Mode Auto</button>
+          </div>
+          <div class="scan-row">
+            <button type="button" class="btn btn-warn" id="refreshLinkBtn">Refresh Link &amp; Data</button>
+            <button type="button" class="btn btn-muted" id="logoutAdminBtn">Kunci Panel</button>
+          </div>
+        </div>
+        <div id="adminActionMsg" class="msg-ok" style="display: none;"></div>
+
+        <!-- Tabel Database Player (Edit & Kick) -->
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>No</th>
+                <th>Nama</th>
+                <th>Username Roblox</th>
+                <th>DisplayName</th>
+                <th>Partner</th>
+                <th>Grup</th>
+                <th>Nginap</th>
+                <th>Parcel</th>
+                <th>Donasi</th>
+                <th>Saran</th>
+                <th>Aksi Admin</th>
+              </tr>
+            </thead>
+            <tbody id="adminPlayersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      getDocs,
+      setDoc,
+      query,
+      where,
+      orderBy,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+
+    // === KONFIGURASI UTAMA ===
+    const firebaseConfig = {
+        apiKey: "AIzaSyAHkA_6Jd38Rnw06gELvnXZYnQf07ooAH8",
+        authDomain: "gocamp-gorontalo-event.firebaseapp.com",
+        projectId: "gocamp-gorontalo-event",
+        storageBucket: "gocamp-gorontalo-event.firebasestorage.app",
+        messagingSenderId: "842510026839",
+        appId: "1:842510026839:web:fd4a6f7af74f54a0e33b12",
+        measurementId: "G-DPP65PGR3X"
+    };
+
+
+    const GOOGLE_SHEETS_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbw3tdds9oQjh4YRskPGnbk3QSEgycdyiyfXdkQjb8ZvntkRu5iATVK7fNuE4vNKeSZU6Q/exec";
+    const SAWERIA_URL = "https://saweria.co/gocampgorontalo";
+    const ADMIN_PASSWORD = "qwerty11223"; // Ganti dengan password admin yang ama
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const playersCol = collection(db, "gocamp_yearend_players");
+    const configDocRef = doc(db, "gocamp_event_config", "main");
+
+    let playersList = [];
+    let realCount = 0;
+    let overrideCount = null;
+    let isAdmin = false;
+    let html5QrScanner = null;
+    let isScanning = false;
+
+    const publicPlayerCountEl = document.getElementById("publicPlayerCount");
+    const adminPlayersBody = document.getElementById("adminPlayersBody");
+    const saweriaLink = document.getElementById("saweriaLink");
+    saweriaLink.href = SAWERIA_URL;
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text ?? "";
+      return div.innerHTML;
+    }
+
+    function updateCounterDisplay() {
+      const displayed = overrideCount !== null && overrideCount !== undefined ? overrideCount : realCount;
+      publicPlayerCountEl.textContent = String(displayed);
+    }
+
+    // Pantau config counter dari Firestore
+    onSnapshot(configDocRef, (snap) => {
+      if (snap.exists()) {
+        const d = snap.data();
+        overrideCount = typeof d.override_count === "number" ? d.override_count : null;
+      } else {
+        overrideCount = null;
+      }
+      updateCounterDisplay();
+    });
+
+    // Pantau data player secara real-time
+    const qPlayers = query(playersCol, orderBy("created_at", "desc"));
+    onSnapshot(qPlayers, (snapshot) => {
+      realCount = snapshot.size;
+      playersList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+      updateCounterDisplay();
+      if (isAdmin) {
+        renderAdminTable();
+      }
+    });
+
+    function showAdminNotice(msg) {
+      const el = document.getElementById("adminActionMsg");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 3000);
+    }
+
+    function renderAdminTable() {
+      if (playersList.length === 0) {
+        adminPlayersBody.innerHTML = '<tr><td colspan="11">Belum ada data player.</td></tr>';
+        return;
+      }
+      adminPlayersBody.innerHTML = playersList
+        .map(
+          (p, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td>${escapeHtml(p.nama)}</td>
+            <td><strong>${escapeHtml(p.roblox_username)}</strong></td>
+            <td>${escapeHtml(p.display_name)}</td>
+            <td>${escapeHtml(p.partner)}</td>
+            <td>${escapeHtml(p.grup_in_game)}</td>
+            <td>${escapeHtml(p.nginap)}</td>
+            <td>${escapeHtml(p.parcel)}</td>
+            <td>${p.will_donate ? "Ya (" + escapeHtml(p.donor_name || "Anonim") + ")" : "-"}</td>
+            <td>${escapeHtml(p.saran || "-")}</td>
+            <td>
+              <button type="button" class="btn btn-scan" data-edit-id="${p.id}">Edit</button>
+              <button type="button" class="btn btn-danger" data-kick-id="${p.id}" data-kick-name="${escapeHtml(p.roblox_username)}">Kick</button>
+            </td>
+          </tr>
+        `
+        )
+        .join("");
+    }
+
+    // Event delegation untuk tombol Edit & Kick di tabel Admin
+    adminPlayersBody.addEventListener("click", async (e) => {
+      const target = e.target;
+      if (!(target instanceof HTMLElement)) return;
+
+      const editId = target.getAttribute("data-edit-id");
+      if (editId) {
+        const player = playersList.find((item) => item.id === editId);
+        if (!player) return;
+
+        const newName = prompt("Ubah Nama:", player.nama ?? "");
+        if (newName === null) return;
+        const newUsername = prompt("Ubah Username Roblox:", player.roblox_username ?? "");
+        if (newUsername === null || !newUsername.trim()) return;
+        const newDisplay = prompt("Ubah DisplayName In Game:", player.display_name ?? "");
+        if (newDisplay === null) return;
+        const newGroup = prompt("Ubah Grup In Game:", player.grup_in_game ?? "");
+        if (newGroup === null) return;
+        const newNginap = prompt("Ubah Nginap (Ya / Tidak):", player.nginap ?? "Tidak");
+        if (newNginap === null) return;
+
+        await updateDoc(doc(db, "gocamp_yearend_players", editId), {
+          nama: newName.trim(),
+          roblox_username: newUsername.trim(),
+          roblox_username_lower: newUsername.trim().toLowerCase(),
+          display_name: newDisplay.trim(),
+          grup_in_game: newGroup.trim(),
+          nginap: newNginap.trim()
+        });
+        showAdminNotice("Data player berhasil diperbarui di database.");
+        return;
+      }
+
+      const kickId = target.getAttribute("data-kick-id");
+      const kickName = target.getAttribute("data-kick-name") || "player ini";
+      if (kickId) {
+        const ok = confirm(`Yakin ingin kick / hapus ${kickName} dari daftar?`);
+        if (!ok) return;
+        await deleteDoc(doc(db, "gocamp_yearend_players", kickId));
+        showAdminNotice(`${kickName} telah di-kick dari daftar.`);
+      }
+    });
+
+    // Login & Logout Admin Panel
+    document.getElementById("loginAdminBtn").addEventListener("click", () => {
+      const pass = document.getElementById("adminPassInput").value;
+      const errEl = document.getElementById("adminLoginErr");
+      if (pass === ADMIN_PASSWORD) {
+        isAdmin = true;
+        errEl.style.display = "none";
+        document.getElementById("adminLoginBox").style.display = "none";
+        document.getElementById("adminDashboard").style.display = "block";
+        document.getElementById("adminPassInput").value = "";
+        document.getElementById("customCountInput").value = overrideCount !== null ? String(overrideCount) : "";
+        renderAdminTable();
+      } else {
+        errEl.textContent = "Password admin salah!";
+        errEl.style.display = "block";
+      }
+    });
+
+    document.getElementById("logoutAdminBtn").addEventListener("click", () => {
+      isAdmin = false;
+      document.getElementById("adminDashboard").style.display = "none";
+      document.getElementById("adminLoginBox").style.display = "flex";
+    });
+
+    // Atur Angka Jumlah Pengisi Form oleh Admin
+    document.getElementById("applyCountBtn").addEventListener("click", async () => {
+      const raw = document.getElementById("customCountInput").value;
+      const parsed = Number(raw);
+      if (raw === "" || Number.isNaN(parsed) || parsed < 0) {
+        alert("Masukkan angka valid (0 atau lebih).");
+        return;
+      }
+      await setDoc(configDocRef, { override_count: Math.floor(parsed) }, { merge: true });
+      showAdminNotice("Angka counter berhasil diatur ke " + Math.floor(parsed) + ".");
+    });
+
+    document.getElementById("resetAutoCountBtn").addEventListener("click", async () => {
+      await setDoc(configDocRef, { override_count: null }, { merge: true });
+      document.getElementById("customCountInput").value = "";
+      showAdminNotice("Counter dikembalikan ke mode otomatis sesuai database.");
+    });
+
+    // Refresh Link & Cache Halaman oleh Admin
+    document.getElementById("refreshLinkBtn").addEventListener("click", () => {
+      const baseUrl = window.location.href.split("?")[0];
+      window.location.replace(`${baseUrl}?v=${Date.now()}`);
+    });
+
+    // Toggle input nama donatur Saweria
+    const willDonateCheckbox = document.getElementById("willDonate");
+    willDonateCheckbox.addEventListener("change", () => {
+      document.getElementById("donorFieldWrap").style.display = willDonateCheckbox.checked ? "block" : "none";
+    });
+
+    // Parse hasil Scan QR / Barcode Roblox
+    function parseRobloxQr(decodedText) {
+      const text = decodedText.trim();
+      const userIdMatch = text.match(/roblox\.com\/users\/(\d+)/i);
+      if (userIdMatch) return "ID:" + userIdMatch[1];
+      const atMatch = text.match(/@([a-zA-Z0-9_]{3,20})/);
+      if (atMatch) return atMatch[1];
+      return text;
+    }
+
+    async function stopScanner() {
+      if (html5QrScanner && isScanning) {
+        try {
+          await html5QrScanner.stop();
+          html5QrScanner.clear();
+        } catch {}
+        isScanning = false;
+      }
+    }
+
+    document.getElementById("toggleScanBtn").addEventListener("click", async () => {
+      const wrap = document.getElementById("qrReaderWrap");
+      if (wrap.style.display === "block") {
+        await stopScanner();
+        wrap.style.display = "none";
+        return;
+      }
+      wrap.style.display = "block";
+      html5QrScanner = new Html5Qrcode("qrReader");
+      try {
+        await html5QrScanner.start(
+          { facingMode: "environment" },
+          { fps: 15, qrbox: { width: 220, height: 220 } },
+          async (decodedText) => {
+            document.getElementById("robloxUsername").value = parseRobloxQr(decodedText);
+            await stopScanner();
+            wrap.style.display = "none";
+          },
+          () => {}
+        );
+        isScanning = true;
+      } catch {}
+    });
+
+    document.getElementById("qrFileInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      await stopScanner();
+      const fileScanner = new Html5Qrcode("qrReader");
+      try {
+        const decodedText = await fileScanner.scanFile(file, true);
+        document.getElementById("robloxUsername").value = parseRobloxQr(decodedText);
+        document.getElementById("qrReaderWrap").style.display = "none";
+      } catch {
+        alert("QR Code tidak terbaca pada gambar.");
+      }
+    });
+
+    // Submit Form dengan Anti-Spam & Duplikat Check
+    const form = document.getElementById("registerForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const statusMsg = document.getElementById("statusMsg");
+    const saweriaBox = document.getElementById("saweriaBox");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      statusMsg.innerHTML = "";
+      saweriaBox.style.display = "none";
+
+      if (document.getElementById("websiteTrap").value !== "") return;
+
+      const lastSubmit = Number(localStorage.getItem("gocamp_last_submit") || 0);
+      if (Date.now() - lastSubmit < 60000) {
+        statusMsg.innerHTML = '<p class="msg-err">Anti-Spam: Tunggu 1 menit sebelum mendaftar lagi.</p>';
+        return;
+      }
+
+      const nama = document.getElementById("nama").value.trim();
+      const robloxUsername = document.getElementById("robloxUsername").value.trim();
+      const displayName = document.getElementById("displayName").value.trim();
+      const partner = document.querySelector('input[name="partner"]:checked')?.value || "-";
+      const grupInGame = document.getElementById("grupInGame").value.trim();
+      const nginap = document.querySelector('input[name="nginap"]:checked')?.value || "-";
+      const parcel = document.getElementById("parcelConfirm").checked ? "Siaaaaapppp" : "Tidak";
+      const willDonate = willDonateCheckbox.checked;
+      const donorName = document.getElementById("donorName").value.trim();
+      const saran = document.getElementById("saran").value.trim();
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Menyimpan...";
+
+      try {
+        const dupSnap = await getDocs(
+          query(playersCol, where("roblox_username_lower", "==", robloxUsername.toLowerCase()))
+        );
+        if (!dupSnap.empty) {
+          statusMsg.innerHTML = '<p class="msg-err">Username Roblox ini sudah terdaftar.</p>';
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Kirim Pendaftaran";
+          return;
+        }
+
+        const payload = {
+          nama,
+          roblox_username: robloxUsername,
+          roblox_username_lower: robloxUsername.toLowerCase(),
+          display_name: displayName,
+          partner,
+          grup_in_game: grupInGame,
+          nginap,
+          parcel,
+          will_donate: willDonate,
+          donor_name: willDonate ? donorName || "Anonim" : null,
+          saran: saran || "-"
+        };
+
+        await addDoc(playersCol, {
+          ...payload,
+          created_at: serverTimestamp()
+        });
+
+        if (GOOGLE_SHEETS_WEBHOOK_URL && !GOOGLE_SHEETS_WEBHOOK_URL.includes("YOUR_SCRIPT_ID")) {
+          fetch(GOOGLE_SHEETS_WEBHOOK_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          }).catch(() => {});
+        }
+
+        localStorage.setItem("gocamp_last_submit", String(Date.now()));
+        statusMsg.innerHTML =
+          '<p class="msg-ok">Pendaftaran berhasil tersimpan di Database &amp; Spreadsheet!</p>';
+
+        if (willDonate) {
+          saweriaBox.style.display = "block";
+        }
+
+        form.reset();
+        document.getElementById("donorFieldWrap").style.display = "none";
+      } catch {
+        statusMsg.innerHTML = '<p class="msg-err">Gagal menyimpan pendaftaran. Periksa konfigurasi Firebase.</p>';
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Kirim Pendaftaran";
+      }
+    });
+  </script>
+</body>
+</html>

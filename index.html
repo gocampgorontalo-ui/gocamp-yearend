@@ -70,6 +70,7 @@
     }
     .req { color: #dc2626; }
     input[type="text"],
+    input[type="email"],
     input[type="password"],
     input[type="number"],
     textarea,
@@ -163,7 +164,7 @@
 </head>
 <body>
   <div class="container">
-    <!-- Header Event -->
+
     <div class="banner">
       <h1>GoCamp Gorontalo</h1>
       <p>Year-End &amp; fostering friendship</p>
@@ -176,7 +177,6 @@
       </div>
     </div>
 
-    <!-- Counter Jumlah Pengisi Form (Publik) -->
     <div class="counter-box">
       <div>
         <strong>Jumlah Player Sudah Mengisi Form</strong>
@@ -185,14 +185,11 @@
       <div class="counter-number" id="publicPlayerCount">0</div>
     </div>
 
-    <!-- Form Pendaftaran -->
     <div class="card">
-      <!-- Status Mode Tester Admin -->
       <div id="testerModeBanner" class="tester-banner">
-        Mode Tester Admin Aktif: Perangkat ini bebas mendaftar berulang kali tanpa batas 1x daftar.
+        Mode Tester Aktif: Perangkat ini bebas mendaftar berulang kali tanpa batas 1x daftar.
       </div>
 
-      <!-- Notifikasi saat device sudah pernah daftar -->
       <div id="deviceLockedBox" class="locked-notice" style="display: none;">
         <strong>Perangkat Ini Sudah Terdaftar!</strong><br />
         Satu perangkat (HP/PC) hanya diperbolehkan mengisi form <strong>1 kali</strong> untuk mencegah spam.
@@ -293,21 +290,20 @@
       </div>
     </div>
 
-    <!-- Admin Full Control Panel -->
     <div class="card">
-      <h3 style="margin: 0 0 8px;">Admin Control Panel (Khusus Pemilik Akses)</h3>
+      <h3 style="margin: 0 0 8px;">Control Panel (Khusus Pemilik Akses)</h3>
       <p style="margin: 0 0 10px; font-size: 0.85rem; color: #6b7280;">
-        Pemilik Akses hanyalah pengurus INTI.
+        Login menggunakan akun Email &amp; Password pengurus INTI yang terdaftar di Firebase Authentication.
       </p>
 
       <div id="adminLoginBox" class="scan-row">
-        <input type="password" id="adminPassInput" placeholder="Password Akses..." />
+        <input type="email" id="adminEmailInput" placeholder="Email Admin..." />
+        <input type="password" id="adminPassInput" placeholder="Password Admin..." />
         <button type="button" class="btn btn-scan" id="loginAdminBtn">Masuk Admin Panel</button>
       </div>
       <div id="adminLoginErr" class="msg-err" style="display: none;"></div>
 
       <div id="adminDashboard" style="display: none;">
-        <!-- Kontrol Global: Atur Jumlah Pengisi, Mode Tester, Reset Lock Device, Refresh Link & Lock -->
         <div class="admin-toolbar">
           <div class="scan-row">
             <label style="font-size: 0.85rem; font-weight: 700;">Atur Angka Counter:</label>
@@ -319,12 +315,11 @@
             <button type="button" class="btn btn-save" id="toggleTesterModeBtn">Aktifkan Mode Tester (Bebas Daftar)</button>
             <button type="button" class="btn btn-scan" id="unlockThisDeviceBtn">Refresh &amp; Buka Lock Device Ini</button>
             <button type="button" class="btn btn-warn" id="refreshLinkBtn">Refresh Link &amp; Data</button>
-            <button type="button" class="btn btn-muted" id="logoutAdminBtn">Kunci Panel</button>
+            <button type="button" class="btn btn-muted" id="logoutAdminBtn">Logout / Kunci</button>
           </div>
         </div>
         <div id="adminActionMsg" class="msg-ok" style="display: none;"></div>
 
-        <!-- Tabel Database Player (Edit & Kick) -->
         <div class="table-wrap">
           <table>
             <thead>
@@ -352,10 +347,17 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
     import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+    import {
       getFirestore,
       collection,
       doc,
       addDoc,
+      getDoc,
       updateDoc,
       deleteDoc,
       setDoc,
@@ -365,7 +367,6 @@
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
 
-    // === KONFIGURASI UTAMA ===
     const firebaseConfig = {
       apiKey: "AIzaSyAHkA_6Jd38Rnw06gELvnXZYnQf07ooAH8",
       authDomain: "gocamp-gorontalo-event.firebaseapp.com",
@@ -378,9 +379,9 @@
 
     const GOOGLE_SHEETS_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbw3tdds9oQjh4YRskPGnbk3QSEgycdyiyfXdkQjb8ZvntkRu5iATVK7fNuE4vNKeSZU6Q/exec";
     const SAWERIA_URL = "https://saweria.co/GoCamp";
-    const ADMIN_PASSWORD = "11223";
 
     const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
     const db = getFirestore(app);
     const playersCol = collection(db, "gocamp_yearend_players");
     const configDocRef = doc(db, "gocamp_event_config", "main");
@@ -389,6 +390,7 @@
     let realCount = 0;
     let overrideCount = null;
     let isAdmin = false;
+    let unsubscribePlayers = null;
     let html5QrScanner = null;
     let isScanning = false;
 
@@ -403,7 +405,6 @@
     const toggleTesterModeBtn = document.getElementById("toggleTesterModeBtn");
     saweriaLink.href = SAWERIA_URL;
 
-    // === SISTEM PENGUNCIAN 1 DEVICE = 1 PENDAFTARAN + MODE TESTER ADMIN ===
     const DEVICE_ID_KEY = "gocamp_device_uid_2026";
     const DEVICE_LOCK_KEY = "gocamp_device_registered_2026";
     const TESTER_BYPASS_KEY = "gocamp_tester_bypass_2026";
@@ -486,7 +487,6 @@
     }
 
     function applyDeviceLockUI(locked, username = "") {
-      // Jika Mode Tester aktif, jangan pernah mengunci form
       if (isTesterBypass) {
         locked = false;
       }
@@ -516,15 +516,13 @@
       setCookie(DEVICE_LOCK_KEY, "", -1);
       saveToIndexedDB(DEVICE_LOCK_KEY, "");
 
-      if (alsoUnbindDatabase) {
-        // Lepaskan device_id di record Firestore yang memakai device ini agar tidak auto-lock lagi
+      if (alsoUnbindDatabase && isAdmin) {
         const matchedDocs = playersList.filter((p) => p.device_id === currentDeviceId);
         for (const item of matchedDocs) {
           await updateDoc(doc(db, "gocamp_yearend_players", item.id), {
             device_id: "cleared_by_admin"
           });
         }
-        // Buat device_id baru untuk perangkat ini
         const freshId = generateDeviceFingerprint();
         currentDeviceId = freshId;
         localStorage.setItem(DEVICE_ID_KEY, freshId);
@@ -537,7 +535,6 @@
 
     updateTesterUI();
 
-    // Cek status lock saat halaman pertama kali dibuka
     const initialLocalLock = localStorage.getItem(DEVICE_LOCK_KEY) || getCookie(DEVICE_LOCK_KEY) || (await readFromIndexedDB(DEVICE_LOCK_KEY));
     if (initialLocalLock && !isTesterBypass) {
       applyDeviceLockUI(true, initialLocalLock);
@@ -554,43 +551,48 @@
       publicPlayerCountEl.textContent = String(displayed);
     }
 
-    // Pantau config counter dari Firestore
     onSnapshot(configDocRef, (snap) => {
       if (snap.exists()) {
         const d = snap.data();
         overrideCount = typeof d.override_count === "number" ? d.override_count : null;
-      } else {
-        overrideCount = null;
+        if (typeof d.real_count === "number" && !isAdmin) {
+          realCount = d.real_count;
+        }
       }
       updateCounterDisplay();
     });
 
-    // Pantau data player secara real-time & sinkronkan kunci device dengan database
-    const qPlayers = query(playersCol, orderBy("created_at", "desc"));
-    onSnapshot(qPlayers, async (snapshot) => {
-      realCount = snapshot.size;
-      playersList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-      updateCounterDisplay();
-
-      if (!isTesterBypass) {
-        const matchedDevice = playersList.find((p) => p.device_id === currentDeviceId);
-        if (matchedDevice) {
-          await lockThisDevice(matchedDevice.roblox_username);
-        } else {
-          const currentLocal = localStorage.getItem(DEVICE_LOCK_KEY) || getCookie(DEVICE_LOCK_KEY);
-          if (currentLocal) {
-            const stillExistsByName = playersList.some(
-              (p) => String(p.roblox_username || "").toLowerCase() === String(currentLocal).toLowerCase()
-            );
-            if (!stillExistsByName) {
-              await clearThisDeviceLock(false);
-            }
-          }
+    function startAdminPlayersListener() {
+      if (unsubscribePlayers) unsubscribePlayers();
+      const qPlayers = query(playersCol, orderBy("created_at", "desc"));
+      unsubscribePlayers = onSnapshot(qPlayers, (snapshot) => {
+        realCount = snapshot.size;
+        playersList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        updateCounterDisplay();
+        if (isAdmin) {
+          renderAdminTable();
         }
-      }
+      });
+    }
 
-      if (isAdmin) {
-        renderAdminTable();
+    onAuthStateChanged(auth, (user) => {
+      const errEl = document.getElementById("adminLoginErr");
+      if (user) {
+        isAdmin = true;
+        errEl.style.display = "none";
+        document.getElementById("adminLoginBox").style.display = "none";
+        document.getElementById("adminDashboard").style.display = "block";
+        document.getElementById("customCountInput").value = overrideCount !== null ? String(overrideCount) : "";
+        startAdminPlayersListener();
+      } else {
+        isAdmin = false;
+        playersList = [];
+        if (unsubscribePlayers) {
+          unsubscribePlayers();
+          unsubscribePlayers = null;
+        }
+        document.getElementById("adminDashboard").style.display = "none";
+        document.getElementById("adminLoginBox").style.display = "flex";
       }
     });
 
@@ -630,8 +632,8 @@
         .join("");
     }
 
-    // Event delegation untuk tombol Edit & Kick di tabel Admin
     adminPlayersBody.addEventListener("click", async (e) => {
+      if (!isAdmin) return;
       const target = e.target;
       if (!(target instanceof HTMLElement)) return;
 
@@ -669,35 +671,30 @@
         const ok = confirm(`Yakin ingin kick / hapus ${kickName} dari daftar?`);
         if (!ok) return;
         await deleteDoc(doc(db, "gocamp_yearend_players", kickId));
+        await setDoc(configDocRef, { real_count: Math.max(0, realCount - 1) }, { merge: true });
         showAdminNotice(`${kickName} telah di-kick dari daftar.`);
       }
     });
 
-    // Login & Logout Admin Panel
-    document.getElementById("loginAdminBtn").addEventListener("click", () => {
+    document.getElementById("loginAdminBtn").addEventListener("click", async () => {
+      const email = document.getElementById("adminEmailInput").value.trim();
       const pass = document.getElementById("adminPassInput").value;
       const errEl = document.getElementById("adminLoginErr");
-      if (pass === ADMIN_PASSWORD) {
-        isAdmin = true;
-        errEl.style.display = "none";
-        document.getElementById("adminLoginBox").style.display = "none";
-        document.getElementById("adminDashboard").style.display = "block";
+      errEl.style.display = "none";
+
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
         document.getElementById("adminPassInput").value = "";
-        document.getElementById("customCountInput").value = overrideCount !== null ? String(overrideCount) : "";
-        renderAdminTable();
-      } else {
-        errEl.textContent = "Password admin salah!";
+      } catch {
+        errEl.textContent = "Email atau password admin tidak valid.";
         errEl.style.display = "block";
       }
     });
 
-    document.getElementById("logoutAdminBtn").addEventListener("click", () => {
-      isAdmin = false;
-      document.getElementById("adminDashboard").style.display = "none";
-      document.getElementById("adminLoginBox").style.display = "flex";
+    document.getElementById("logoutAdminBtn").addEventListener("click", async () => {
+      await signOut(auth);
     });
 
-    // Toggle Mode Tester Admin (Bebas daftar berkali-kali dari device ini)
     toggleTesterModeBtn.addEventListener("click", async () => {
       isTesterBypass = !isTesterBypass;
       localStorage.setItem(TESTER_BYPASS_KEY, String(isTesterBypass));
@@ -710,13 +707,11 @@
       }
     });
 
-    // Refresh & Buka Lock Device Ini (Reset total lock lokal + database)
     document.getElementById("unlockThisDeviceBtn").addEventListener("click", async () => {
       await clearThisDeviceLock(true);
       showAdminNotice("Lock device berhasil di-refresh & dibuka. Silakan isi form kembali.");
     });
 
-    // Atur Angka Jumlah Pengisi Form oleh Admin
     document.getElementById("applyCountBtn").addEventListener("click", async () => {
       const raw = document.getElementById("customCountInput").value;
       const parsed = Number(raw);
@@ -734,19 +729,16 @@
       showAdminNotice("Counter dikembalikan ke mode otomatis sesuai database.");
     });
 
-    // Refresh Link & Cache Halaman oleh Admin
     document.getElementById("refreshLinkBtn").addEventListener("click", () => {
       const baseUrl = window.location.href.split("?")[0];
       window.location.replace(`${baseUrl}?v=${Date.now()}`);
     });
 
-    // Toggle input nama donatur Saweria
     const willDonateCheckbox = document.getElementById("willDonate");
     willDonateCheckbox.addEventListener("change", () => {
       document.getElementById("donorFieldWrap").style.display = willDonateCheckbox.checked ? "block" : "none";
     });
 
-    // Parse hasil Scan QR / Barcode Roblox
     function parseRobloxQr(decodedText) {
       const text = decodedText.trim();
       const userIdMatch = text.match(/roblox\.com\/users\/(\d+)/i);
@@ -804,7 +796,6 @@
       }
     });
 
-    // Submit Form dengan Proteksi 1 Device = 1 Kali Daftar (Bypass untuk Mode Tester)
     const statusMsg = document.getElementById("statusMsg");
     const saweriaBox = document.getElementById("saweriaBox");
 
@@ -835,28 +826,9 @@
       const saran = document.getElementById("saran").value.trim();
 
       submitBtn.disabled = true;
-      submitBtn.textContent = "Memverifikasi perangkat...";
+      submitBtn.textContent = "Menyimpan...";
 
       try {
-        if (!isTesterBypass) {
-          const deviceUsed = playersList.some((item) => item.device_id === currentDeviceId);
-          if (deviceUsed) {
-            await lockThisDevice(robloxUsername);
-            statusMsg.innerHTML = '<p class="msg-err">Perangkat ini sudah pernah mendaftar sebelumnya.</p>';
-            return;
-          }
-        }
-
-        const isDuplicateUser = playersList.some(
-          (item) => String(item.roblox_username || "").toLowerCase() === robloxUsername.toLowerCase()
-        );
-        if (isDuplicateUser) {
-          statusMsg.innerHTML = '<p class="msg-err">Username Roblox ini sudah terdaftar.</p>';
-          submitBtn.disabled = false;
-          submitBtn.textContent = "Kirim Pendaftaran";
-          return;
-        }
-
         const payload = {
           nama,
           roblox_username: robloxUsername,
@@ -876,6 +848,14 @@
           ...payload,
           created_at: serverTimestamp()
         });
+
+        const cfgSnap = await getDoc(configDocRef);
+        if (!cfgSnap.exists()) {
+          await setDoc(configDocRef, { real_count: 1 });
+        } else {
+          const prevCount = typeof cfgSnap.data().real_count === "number" ? cfgSnap.data().real_count : 0;
+          await updateDoc(configDocRef, { real_count: prevCount + 1 });
+        }
 
         if (GOOGLE_SHEETS_WEBHOOK_URL && !GOOGLE_SHEETS_WEBHOOK_URL.includes("YOUR_SCRIPT_ID")) {
           fetch(GOOGLE_SHEETS_WEBHOOK_URL, {
@@ -906,7 +886,7 @@
           }, 900);
         }
       } catch {
-        statusMsg.innerHTML = '<p class="msg-err">Gagal menyimpan pendaftaran. Periksa konfigurasi Firebase.</p>';
+        statusMsg.innerHTML = '<p class="msg-err">Gagal menyimpan pendaftaran. Periksa konfigurasi &amp; Firestore Rules.</p>';
         submitBtn.disabled = false;
         submitBtn.textContent = "Kirim Pendaftaran";
       }

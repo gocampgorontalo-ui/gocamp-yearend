@@ -589,7 +589,7 @@
       }
     });
 
-    // Submit Form dengan Anti-Spam & Duplikat Check
+    // Submit Form dengan  & Duplikat Check
     const form = document.getElementById("registerForm");
     const submitBtn = document.getElementById("submitBtn");
     const statusMsg = document.getElementById("statusMsg");
@@ -604,7 +604,7 @@
 
       const lastSubmit = Number(localStorage.getItem("gocamp_last_submit") || 0);
       if (Date.now() - lastSubmit < 60000) {
-        statusMsg.innerHTML = '<p class="msg-err">Anti-Spam: Tunggu 1 menit sebelum mendaftar lagi.</p>';
+        statusMsg.innerHTML = '<p class="msg-err">Tunggu 1 menit sebelum mendaftar lagi.</p>';
         return;
       }
 

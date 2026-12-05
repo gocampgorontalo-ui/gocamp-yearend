@@ -434,7 +434,7 @@
         hash = ((hash << 5) - hash) + raw.charCodeAt(i);
         hash |= 0;
       }
-      return "dev_" + Math.abs(hash).toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+      return "dev_" + Math.abs(hash).toString(36);
     }
 
     function setCookie(name, value, days) {
@@ -478,7 +478,7 @@
 
     async function getOrCreateDeviceId() {
       let id = localStorage.getItem(DEVICE_ID_KEY) || getCookie(DEVICE_ID_KEY) || (await readFromIndexedDB(DEVICE_ID_KEY));
-      if (!id) {
+      if (!id || id.includes("_")) {
         id = generateDeviceFingerprint();
       }
       localStorage.setItem(DEVICE_ID_KEY, id);
@@ -523,9 +523,9 @@
         applyDeviceLockUI(false);
         return;
       }
-      localStorage.setItem(DEVICE_LOCK_KEY, username);
-      setCookie(DEVICE_LOCK_KEY, username, 365);
-      saveToIndexedDB(DEVICE_LOCK_KEY, username);
+      localStorage.setItem(DEVICE_LOCK_KEY, username || "Terdaftar");
+      setCookie(DEVICE_LOCK_KEY, username || "Terdaftar", 365);
+      saveToIndexedDB(DEVICE_LOCK_KEY, username || "Terdaftar");
       applyDeviceLockUI(true, username);
     }
 
@@ -546,9 +546,36 @@
       applyDeviceLockUI(false);
     }
 
+    async function enforceNormalAntiSpamLock() {
+      localTesterBypass = false;
+      try { localStorage.removeItem(TESTER_BYPASS_KEY); } catch {}
+
+      const matchedAdminDoc = playersList.find(
+        (p) => p.device_id && p.device_id === currentDeviceId
+      );
+      if (matchedAdminDoc) {
+        await lockThisDevice(matchedAdminDoc.roblox_username);
+        return;
+      }
+
+      const existingLock =
+        localStorage.getItem(DEVICE_LOCK_KEY) ||
+        getCookie(DEVICE_LOCK_KEY) ||
+        (await readFromIndexedDB(DEVICE_LOCK_KEY));
+
+      if (existingLock) {
+        applyDeviceLockUI(true, existingLock);
+      } else {
+        applyDeviceLockUI(false);
+      }
+    }
+
     updateTesterUI();
 
-    const initialLocalLock = localStorage.getItem(DEVICE_LOCK_KEY) || getCookie(DEVICE_LOCK_KEY) || (await readFromIndexedDB(DEVICE_LOCK_KEY));
+    const initialLocalLock =
+      localStorage.getItem(DEVICE_LOCK_KEY) ||
+      getCookie(DEVICE_LOCK_KEY) ||
+      (await readFromIndexedDB(DEVICE_LOCK_KEY));
     if (initialLocalLock && !isBypassActive()) {
       applyDeviceLockUI(true, initialLocalLock);
     } else {
@@ -566,7 +593,6 @@
       publicPlayerCountEl.textContent = String(displayed);
     }
 
-    // Sinkronisasi real-time counter, Mode Tester Global, dan daftar device yang di-unlock/di-kick
     onSnapshot(configDocRef, async (snap) => {
       if (snap.exists()) {
         const d = snap.data();
@@ -587,22 +613,21 @@
       if (isBypassActive()) {
         await clearThisDeviceLock(false);
       } else {
-        const currentLock = localStorage.getItem(DEVICE_LOCK_KEY) || getCookie(DEVICE_LOCK_KEY);
-        if (currentLock) {
-          applyDeviceLockUI(true, currentLock);
-        }
+        await enforceNormalAntiSpamLock();
       }
     });
 
     function startAdminPlayersListener() {
       if (unsubscribePlayers) unsubscribePlayers();
       const qPlayers = query(playersCol, orderBy("created_at", "desc"));
-      unsubscribePlayers = onSnapshot(qPlayers, (snapshot) => {
+      unsubscribePlayers = onSnapshot(qPlayers, async (snapshot) => {
         realCount = snapshot.size;
         playersList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
         updateCounterDisplay();
         if (isBypassActive()) {
           applyDeviceLockUI(false);
+        } else {
+          await enforceNormalAntiSpamLock();
         }
         if (isAdmin) {
           renderAdminTable();
@@ -618,8 +643,6 @@
         document.getElementById("adminLoginBox").style.display = "none";
         document.getElementById("adminDashboard").style.display = "block";
         document.getElementById("customCountInput").value = overrideCount !== null ? String(overrideCount) : "";
-        // Jika login admin dilakukan langsung di perangkat yang terkunci, buka kunci lokal & tandai di config
-        await clearThisDeviceLock(true);
         startAdminPlayersListener();
       } else {
         isAdmin = false;
@@ -748,15 +771,28 @@
     toggleTesterModeBtn.addEventListener("click", async () => {
       const nextMode = !globalTesterMode;
       localTesterBypass = nextMode;
-      try { localStorage.setItem(TESTER_BYPASS_KEY, String(nextMode)); } catch {}
-      await setDoc(configDocRef, { global_tester_mode: nextMode }, { merge: true });
-      globalTesterMode = nextMode;
-      updateTesterUI();
+      try {
+        if (nextMode) {
+          localStorage.setItem(TESTER_BYPASS_KEY, "true");
+        } else {
+          localStorage.removeItem(TESTER_BYPASS_KEY);
+        }
+      } catch {}
+
       if (nextMode) {
+        await setDoc(configDocRef, { global_tester_mode: true }, { merge: true });
+        globalTesterMode = true;
+        updateTesterUI();
         await clearThisDeviceLock(false);
         showAdminNotice("Mode Tester GLOBAL AKTIF: Semua pengguna bebas mendaftar berulang kali.");
       } else {
-        showAdminNotice("Mode Tester GLOBAL NONAKTIF: Kembali ke aturan normal 1x daftar per device.");
+        // Saat dimatikan, bersihkan daftar bypass device agar aturan anti-spam 1 device = 1 daftar kembali ketat
+        await setDoc(configDocRef, { global_tester_mode: false, unlocked_devices: [] }, { merge: true });
+        globalTesterMode = false;
+        unlockedDevicesList = [];
+        updateTesterUI();
+        await enforceNormalAntiSpamLock();
+        showAdminNotice("Mode Tester GLOBAL NONAKTIF: Aturan anti-spam 1 device = 1 pendaftaran kembali aktif.");
       }
     });
 
@@ -792,7 +828,6 @@
       document.getElementById("donorFieldWrap").style.display = willDonateCheckbox.checked ? "block" : "none";
     });
 
-    // === PARSER & SCANNER QR ROBLOX ===
     const qrScanStatusEl = document.getElementById("qrScanStatus");
 
     function parseRobloxQr(decodedText) {
@@ -950,8 +985,13 @@
 
       if (document.getElementById("websiteTrap").value !== "") return;
 
-      if (!isBypassActive()) {
-        const existingLock = localStorage.getItem(DEVICE_LOCK_KEY) || getCookie(DEVICE_LOCK_KEY) || (await readFromIndexedDB(DEVICE_LOCK_KEY));
+      const bypassNow = isBypassActive();
+
+      if (!bypassNow) {
+        const existingLock =
+          localStorage.getItem(DEVICE_LOCK_KEY) ||
+          getCookie(DEVICE_LOCK_KEY) ||
+          (await readFromIndexedDB(DEVICE_LOCK_KEY));
         if (existingLock) {
           applyDeviceLockUI(true, existingLock);
           return;
@@ -973,7 +1013,15 @@
       submitBtn.textContent = "Menyimpan...";
 
       try {
-        const bypassNow = isBypassActive();
+        if (!bypassNow) {
+          const alreadyRegisteredOnDevice = playersList.some((item) => item.device_id === currentDeviceId);
+          if (alreadyRegisteredOnDevice) {
+            await lockThisDevice(robloxUsername);
+            statusMsg.innerHTML = '<p class="msg-err">Perangkat ini sudah pernah mendaftar sebelumnya.</p>';
+            return;
+          }
+        }
+
         const payload = {
           nama,
           roblox_username: robloxUsername,
@@ -1002,7 +1050,7 @@
           await setDoc(configDocRef, { real_count: prevCount + 1 }, { merge: true });
         }
 
-        if (GOOGLE_SHEETS_WEBHOOK_URL && !GOOGLE_SHEETS_WEBHOOK_URL.includes("https://script.google.com/macros/s/AKfycbw3tdds9oQjh4YRskPGnbk3QSEgycdyiyfXdkQjb8ZvntkRu5iATVK7fNuE4vNKeSZU6Q/exec")) {
+        if (GOOGLE_SHEETS_WEBHOOK_URL && !GOOGLE_SHEETS_WEBHOOK_URL.includes("YOUR_SCRIPT_ID")) {
           fetch(GOOGLE_SHEETS_WEBHOOK_URL, {
             method: "POST",
             mode: "no-cors",

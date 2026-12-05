@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GoCamp Gorontalo — Event Akhir Tahun</title>
+  <title>GoCamp Gorontalo — Year End</title>
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <style>
@@ -192,10 +192,10 @@
 
       <div id="deviceLockedBox" class="locked-notice" style="display: none;">
         <strong>Perangkat Ini Sudah Terdaftar!</strong><br />
-        Satu perangkat (HP/PC) hanya diperbolehkan mengisi form <strong>1 kali</strong> untuk mencegah spam.
+        Satu perangkat (HP/PC) hanya diperbolehkan mengisi form <strong>1 kali</strong>.
         <div id="registeredSummary" style="margin-top: 6px; font-weight: 600;"></div>
         <div style="margin-top: 8px; font-size: 0.84rem; color: #7f1d1d;">
-          Untuk membuka lock perangkat ini secara manual, login email &amp; password admin di Control Panel di bawah lalu klik tombol buka lock.
+          Untuk membuka lock perangkat ini hubungi pengurus INTI.
         </div>
       </div>
 
@@ -212,7 +212,7 @@
         <div class="field-block">
           <label class="field-title" for="robloxUsername">Username Roblox (Ketik atau Scan Barcode/QR) <span class="req">*</span></label>
           <div class="scan-row">
-            <input type="text" id="robloxUsername" required placeholder="Contoh: Constelation444" />
+            <input type="text" id="robloxUsername" required placeholder="Contoh: GoCamp_Gorontalo" />
             <button type="button" class="btn btn-scan" id="toggleScanBtn">Scan QR Roblox</button>
           </div>
           <div id="qrReaderWrap">
@@ -246,9 +246,9 @@
         </div>
 
         <div class="field-block">
-          <label class="field-title">Nginap???? <span class="req">*</span></label>
+          <label class="field-title">Bermalam di Villa? <span class="req">*</span></label>
           <div class="radio-group">
-            <label><input type="radio" name="nginap" value="Ya" required /> Ya</label>
+            <label><input type="radio" name="nginap" value="Ya" required /> Ya, dengan <strong>izin Orang Tua</strong></label>
             <label><input type="radio" name="nginap" value="Tidak" required /> Tidak</label>
           </div>
         </div>
@@ -295,9 +295,9 @@
     </div>
 
     <div class="card">
-      <h3 style="margin: 0 0 8px;">Control Panel (Khusus Pemilik Akses)</h3>
+      <h3 style="margin: 0 0 8px;">Control Panel</h3>
       <p style="margin: 0 0 10px; font-size: 0.85rem; color: #6b7280;">
-        Login menggunakan akun Email &amp; Password pengurus INTI yang terdaftar di Firebase Authentication.
+        Hanya yang terdaftar di Authentication.
       </p>
 
       <div id="adminLoginBox" class="scan-row">
@@ -759,7 +759,7 @@
         await signInWithEmailAndPassword(auth, email, pass);
         document.getElementById("adminPassInput").value = "";
       } catch {
-        errEl.textContent = "Email atau password admin tidak valid.";
+        errEl.textContent = "Email atau password tidak valid.";
         errEl.style.display = "block";
       }
     });
@@ -1062,7 +1062,7 @@
         if (!bypassNow) {
           await lockThisDevice(robloxUsername);
           statusMsg.innerHTML =
-            '<p class="msg-ok">Pendaftaran berhasil tersimpan! Perangkat ini telah dikunci untuk mencegah pendaftaran ganda.</p>';
+            '<p class="msg-ok">Pendaftaran berhasil tersimpan! Perangkat ini telah dikunci untuk pendaftaran ganda.</p>';
         } else {
           form.reset();
           document.getElementById("donorFieldWrap").style.display = "none";
@@ -1079,7 +1079,7 @@
           }, 900);
         }
       } catch {
-        statusMsg.innerHTML = '<p class="msg-err">Gagal menyimpan pendaftaran. Periksa konfigurasi &amp; Firestore Rules.</p>';
+        statusMsg.innerHTML = '<p class="msg-err">Gagal menyimpan pendaftaran. Periksa konfigurasi &amp; Rules.</p>';
         submitBtn.disabled = false;
         submitBtn.textContent = "Kirim Pendaftaran";
       }

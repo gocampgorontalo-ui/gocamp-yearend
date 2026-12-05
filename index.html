@@ -44,6 +44,16 @@
       margin-bottom: 18px;
     }
     .counter-number { font-size: 1.8rem; font-weight: 800; color: #be185d; }
+    .tester-banner {
+      background: #ecfdf5;
+      border: 1px solid #6ee7b7;
+      color: #065f46;
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-weight: 600;
+      display: none;
+    }
     .form-grid { display: grid; gap: 14px; }
     .field-block {
       border: 1px solid #e5e7eb;
@@ -177,6 +187,11 @@
 
     <!-- Form Pendaftaran -->
     <div class="card">
+      <!-- Status Mode Tester Admin -->
+      <div id="testerModeBanner" class="tester-banner">
+        Mode Tester Admin Aktif: Perangkat ini bebas mendaftar berulang kali tanpa batas 1x daftar.
+      </div>
+
       <!-- Notifikasi saat device sudah pernah daftar -->
       <div id="deviceLockedBox" class="locked-notice" style="display: none;">
         <strong>Perangkat Ini Sudah Terdaftar!</strong><br />
@@ -292,7 +307,7 @@
       <div id="adminLoginErr" class="msg-err" style="display: none;"></div>
 
       <div id="adminDashboard" style="display: none;">
-        <!-- Kontrol Global: Atur Jumlah Pengisi, Reset Kunci Device Admin, Refresh Link & Lock -->
+        <!-- Kontrol Global: Atur Jumlah Pengisi, Mode Tester, Reset Lock Device, Refresh Link & Lock -->
         <div class="admin-toolbar">
           <div class="scan-row">
             <label style="font-size: 0.85rem; font-weight: 700;">Atur Angka Counter:</label>
@@ -301,7 +316,8 @@
             <button type="button" class="btn btn-muted" id="resetAutoCountBtn">Mode Auto</button>
           </div>
           <div class="scan-row">
-            <button type="button" class="btn btn-scan" id="unlockThisDeviceBtn">Reset Kunci Device Ini</button>
+            <button type="button" class="btn btn-save" id="toggleTesterModeBtn">Aktifkan Mode Tester (Bebas Daftar)</button>
+            <button type="button" class="btn btn-scan" id="unlockThisDeviceBtn">Refresh &amp; Buka Lock Device Ini</button>
             <button type="button" class="btn btn-warn" id="refreshLinkBtn">Refresh Link &amp; Data</button>
             <button type="button" class="btn btn-muted" id="logoutAdminBtn">Kunci Panel</button>
           </div>
@@ -383,11 +399,16 @@
     const submitBtn = document.getElementById("submitBtn");
     const deviceLockedBox = document.getElementById("deviceLockedBox");
     const registeredSummary = document.getElementById("registeredSummary");
+    const testerModeBanner = document.getElementById("testerModeBanner");
+    const toggleTesterModeBtn = document.getElementById("toggleTesterModeBtn");
     saweriaLink.href = SAWERIA_URL;
 
-    // === SISTEM PENGUNCIAN 1 DEVICE = 1 PENDAFTARAN ===
+    // === SISTEM PENGUNCIAN 1 DEVICE = 1 PENDAFTARAN + MODE TESTER ADMIN ===
     const DEVICE_ID_KEY = "gocamp_device_uid_2026";
     const DEVICE_LOCK_KEY = "gocamp_device_registered_2026";
+    const TESTER_BYPASS_KEY = "gocamp_tester_bypass_2026";
+
+    let isTesterBypass = localStorage.getItem(TESTER_BYPASS_KEY) === "true";
 
     function generateDeviceFingerprint() {
       const raw = [
@@ -454,9 +475,21 @@
       return id;
     }
 
-    const currentDeviceId = await getOrCreateDeviceId();
+    let currentDeviceId = await getOrCreateDeviceId();
+
+    function updateTesterUI() {
+      testerModeBanner.style.display = isTesterBypass ? "block" : "none";
+      toggleTesterModeBtn.textContent = isTesterBypass
+        ? "Matikan Mode Tester (Kembali ke 1x Daftar)"
+        : "Aktifkan Mode Tester (Bebas Daftar)";
+      toggleTesterModeBtn.className = isTesterBypass ? "btn btn-danger" : "btn btn-save";
+    }
 
     function applyDeviceLockUI(locked, username = "") {
+      // Jika Mode Tester aktif, jangan pernah mengunci form
+      if (isTesterBypass) {
+        locked = false;
+      }
       const inputs = form.querySelectorAll("input, textarea, button");
       inputs.forEach((el) => {
         el.disabled = locked;
@@ -471,22 +504,42 @@
     }
 
     async function lockThisDevice(username) {
+      if (isTesterBypass) return;
       localStorage.setItem(DEVICE_LOCK_KEY, username);
       setCookie(DEVICE_LOCK_KEY, username, 365);
       saveToIndexedDB(DEVICE_LOCK_KEY, username);
       applyDeviceLockUI(true, username);
     }
 
-    async function clearThisDeviceLock() {
+    async function clearThisDeviceLock(alsoUnbindDatabase = false) {
       localStorage.removeItem(DEVICE_LOCK_KEY);
       setCookie(DEVICE_LOCK_KEY, "", -1);
       saveToIndexedDB(DEVICE_LOCK_KEY, "");
+
+      if (alsoUnbindDatabase) {
+        // Lepaskan device_id di record Firestore yang memakai device ini agar tidak auto-lock lagi
+        const matchedDocs = playersList.filter((p) => p.device_id === currentDeviceId);
+        for (const item of matchedDocs) {
+          await updateDoc(doc(db, "gocamp_yearend_players", item.id), {
+            device_id: "cleared_by_admin"
+          });
+        }
+        // Buat device_id baru untuk perangkat ini
+        const freshId = generateDeviceFingerprint();
+        currentDeviceId = freshId;
+        localStorage.setItem(DEVICE_ID_KEY, freshId);
+        setCookie(DEVICE_ID_KEY, freshId, 365);
+        saveToIndexedDB(DEVICE_ID_KEY, freshId);
+      }
+
       applyDeviceLockUI(false);
     }
 
+    updateTesterUI();
+
     // Cek status lock saat halaman pertama kali dibuka
     const initialLocalLock = localStorage.getItem(DEVICE_LOCK_KEY) || getCookie(DEVICE_LOCK_KEY) || (await readFromIndexedDB(DEVICE_LOCK_KEY));
-    if (initialLocalLock) {
+    if (initialLocalLock && !isTesterBypass) {
       applyDeviceLockUI(true, initialLocalLock);
     }
 
@@ -519,17 +572,20 @@
       playersList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
       updateCounterDisplay();
 
-      // Cek apakah device_id ini ada di Firestore
-      const matchedDevice = playersList.find((p) => p.device_id === currentDeviceId);
-      if (matchedDevice) {
-        await lockThisDevice(matchedDevice.roblox_username);
-      } else if (initialLocalLock) {
-        // Jika data dari device ini sudah di-kick oleh admin di Firestore, buka kembali aksesnya
-        const stillExistsByName = playersList.some(
-          (p) => String(p.roblox_username || "").toLowerCase() === String(initialLocalLock).toLowerCase()
-        );
-        if (!stillExistsByName) {
-          await clearThisDeviceLock();
+      if (!isTesterBypass) {
+        const matchedDevice = playersList.find((p) => p.device_id === currentDeviceId);
+        if (matchedDevice) {
+          await lockThisDevice(matchedDevice.roblox_username);
+        } else {
+          const currentLocal = localStorage.getItem(DEVICE_LOCK_KEY) || getCookie(DEVICE_LOCK_KEY);
+          if (currentLocal) {
+            const stillExistsByName = playersList.some(
+              (p) => String(p.roblox_username || "").toLowerCase() === String(currentLocal).toLowerCase()
+            );
+            if (!stillExistsByName) {
+              await clearThisDeviceLock(false);
+            }
+          }
         }
       }
 
@@ -542,7 +598,7 @@
       const el = document.getElementById("adminActionMsg");
       el.textContent = msg;
       el.style.display = "block";
-      setTimeout(() => { el.style.display = "none"; }, 3000);
+      setTimeout(() => { el.style.display = "none"; }, 3500);
     }
 
     function renderAdminTable() {
@@ -641,10 +697,23 @@
       document.getElementById("adminLoginBox").style.display = "flex";
     });
 
-    // Reset Kunci Device Admin (untuk keperluan testing admin)
+    // Toggle Mode Tester Admin (Bebas daftar berkali-kali dari device ini)
+    toggleTesterModeBtn.addEventListener("click", async () => {
+      isTesterBypass = !isTesterBypass;
+      localStorage.setItem(TESTER_BYPASS_KEY, String(isTesterBypass));
+      updateTesterUI();
+      if (isTesterBypass) {
+        await clearThisDeviceLock(true);
+        showAdminNotice("Mode Tester AKTIF: Perangkat ini bebas mendaftar berulang kali.");
+      } else {
+        showAdminNotice("Mode Tester NONAKTIF: Kembali ke aturan normal 1x daftar per device.");
+      }
+    });
+
+    // Refresh & Buka Lock Device Ini (Reset total lock lokal + database)
     document.getElementById("unlockThisDeviceBtn").addEventListener("click", async () => {
-      await clearThisDeviceLock();
-      showAdminNotice("Kunci perangkat ini telah dibuka kembali.");
+      await clearThisDeviceLock(true);
+      showAdminNotice("Lock device berhasil di-refresh & dibuka. Silakan isi form kembali.");
     });
 
     // Atur Angka Jumlah Pengisi Form oleh Admin
@@ -735,7 +804,7 @@
       }
     });
 
-    // Submit Form dengan Proteksi 1 Device = 1 Kali Daftar
+    // Submit Form dengan Proteksi 1 Device = 1 Kali Daftar (Bypass untuk Mode Tester)
     const statusMsg = document.getElementById("statusMsg");
     const saweriaBox = document.getElementById("saweriaBox");
 
@@ -746,11 +815,12 @@
 
       if (document.getElementById("websiteTrap").value !== "") return;
 
-      // Cek kunci lokal terlebih dahulu
-      const existingLock = localStorage.getItem(DEVICE_LOCK_KEY) || getCookie(DEVICE_LOCK_KEY) || (await readFromIndexedDB(DEVICE_LOCK_KEY));
-      if (existingLock) {
-        applyDeviceLockUI(true, existingLock);
-        return;
+      if (!isTesterBypass) {
+        const existingLock = localStorage.getItem(DEVICE_LOCK_KEY) || getCookie(DEVICE_LOCK_KEY) || (await readFromIndexedDB(DEVICE_LOCK_KEY));
+        if (existingLock) {
+          applyDeviceLockUI(true, existingLock);
+          return;
+        }
       }
 
       const nama = document.getElementById("nama").value.trim();
@@ -768,15 +838,15 @@
       submitBtn.textContent = "Memverifikasi perangkat...";
 
       try {
-        // Cek di database apakah device_id ini sudah pernah daftar
-        const deviceUsed = playersList.some((item) => item.device_id === currentDeviceId);
-        if (deviceUsed) {
-          await lockThisDevice(robloxUsername);
-          statusMsg.innerHTML = '<p class="msg-err">Perangkat ini sudah pernah mendaftar sebelumnya.</p>';
-          return;
+        if (!isTesterBypass) {
+          const deviceUsed = playersList.some((item) => item.device_id === currentDeviceId);
+          if (deviceUsed) {
+            await lockThisDevice(robloxUsername);
+            statusMsg.innerHTML = '<p class="msg-err">Perangkat ini sudah pernah mendaftar sebelumnya.</p>';
+            return;
+          }
         }
 
-        // Cek apakah Username Roblox sudah terdaftar
         const isDuplicateUser = playersList.some(
           (item) => String(item.roblox_username || "").toLowerCase() === robloxUsername.toLowerCase()
         );
@@ -799,7 +869,7 @@
           will_donate: willDonate,
           donor_name: willDonate ? donorName || "Anonim" : null,
           saran: saran || "-",
-          device_id: currentDeviceId
+          device_id: isTesterBypass ? "tester_mode" : currentDeviceId
         };
 
         await addDoc(playersCol, {
@@ -816,11 +886,18 @@
           }).catch(() => {});
         }
 
-        // Kunci permanen perangkat ini setelah sukses mendaftar
-        await lockThisDevice(robloxUsername);
-
-        statusMsg.innerHTML =
-          '<p class="msg-ok">Pendaftaran berhasil tersimpan! Perangkat ini telah dikunci untuk mencegah pendaftaran ganda.</p>';
+        if (!isTesterBypass) {
+          await lockThisDevice(robloxUsername);
+          statusMsg.innerHTML =
+            '<p class="msg-ok">Pendaftaran berhasil tersimpan! Perangkat ini telah dikunci untuk mencegah pendaftaran ganda.</p>';
+        } else {
+          form.reset();
+          document.getElementById("donorFieldWrap").style.display = "none";
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Kirim Pendaftaran";
+          statusMsg.innerHTML =
+            '<p class="msg-ok">[Mode Tester] Pendaftaran berhasil! Silakan uji daftar lagi jika diperlukan.</p>';
+        }
 
         if (willDonate) {
           saweriaBox.style.display = "block";

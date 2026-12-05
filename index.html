@@ -164,7 +164,6 @@
 </head>
 <body>
   <div class="container">
-
     <div class="banner">
       <h1>GoCamp Gorontalo</h1>
       <p>Year-End &amp; fostering friendship</p>
@@ -504,7 +503,10 @@
     }
 
     async function lockThisDevice(username) {
-      if (isTesterBypass) return;
+      if (isTesterBypass) {
+        applyDeviceLockUI(false);
+        return;
+      }
       localStorage.setItem(DEVICE_LOCK_KEY, username);
       setCookie(DEVICE_LOCK_KEY, username, 365);
       saveToIndexedDB(DEVICE_LOCK_KEY, username);
@@ -512,25 +514,32 @@
     }
 
     async function clearThisDeviceLock(alsoUnbindDatabase = false) {
-      localStorage.removeItem(DEVICE_LOCK_KEY);
-      setCookie(DEVICE_LOCK_KEY, "", -1);
-      saveToIndexedDB(DEVICE_LOCK_KEY, "");
+      // Selalu bersihkan penyimpanan lokal terlebih dahulu agar UI langsung terbuka
+      try { localStorage.removeItem(DEVICE_LOCK_KEY); } catch {}
+      try { setCookie(DEVICE_LOCK_KEY, "", -1); } catch {}
+      try { await saveToIndexedDB(DEVICE_LOCK_KEY, ""); } catch {}
 
-      if (alsoUnbindDatabase && isAdmin) {
-        const matchedDocs = playersList.filter((p) => p.device_id === currentDeviceId);
-        for (const item of matchedDocs) {
-          await updateDoc(doc(db, "gocamp_yearend_players", item.id), {
-            device_id: "cleared_by_admin"
-          });
-        }
-        const freshId = generateDeviceFingerprint();
-        currentDeviceId = freshId;
+      const freshId = generateDeviceFingerprint();
+      currentDeviceId = freshId;
+      try {
         localStorage.setItem(DEVICE_ID_KEY, freshId);
         setCookie(DEVICE_ID_KEY, freshId, 365);
         saveToIndexedDB(DEVICE_ID_KEY, freshId);
-      }
+      } catch {}
 
       applyDeviceLockUI(false);
+
+      if (alsoUnbindDatabase && isAdmin && playersList.length > 0) {
+        for (const item of playersList) {
+          if (item.device_id && item.device_id !== "tester_mode" && item.device_id !== "cleared_by_admin") {
+            try {
+              await updateDoc(doc(db, "gocamp_yearend_players", item.id), {
+                device_id: "cleared_by_admin"
+              });
+            } catch {}
+          }
+        }
+      }
     }
 
     updateTesterUI();
@@ -538,6 +547,8 @@
     const initialLocalLock = localStorage.getItem(DEVICE_LOCK_KEY) || getCookie(DEVICE_LOCK_KEY) || (await readFromIndexedDB(DEVICE_LOCK_KEY));
     if (initialLocalLock && !isTesterBypass) {
       applyDeviceLockUI(true, initialLocalLock);
+    } else {
+      applyDeviceLockUI(false);
     }
 
     function escapeHtml(text) {
@@ -569,6 +580,9 @@
         realCount = snapshot.size;
         playersList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
         updateCounterDisplay();
+        if (isTesterBypass) {
+          applyDeviceLockUI(false);
+        }
         if (isAdmin) {
           renderAdminTable();
         }
@@ -671,8 +685,10 @@
         const ok = confirm(`Yakin ingin kick / hapus ${kickName} dari daftar?`);
         if (!ok) return;
         await deleteDoc(doc(db, "gocamp_yearend_players", kickId));
-        await setDoc(configDocRef, { real_count: Math.max(0, realCount - 1) }, { merge: true });
-        showAdminNotice(`${kickName} telah di-kick dari daftar.`);
+        const nextReal = Math.max(0, playersList.length - 1);
+        await setDoc(configDocRef, { real_count: nextReal }, { merge: true });
+        await clearThisDeviceLock(false);
+        showAdminNotice(`${kickName} telah di-kick dari daftar dan lock device dibuka.`);
       }
     });
 
@@ -697,7 +713,7 @@
 
     toggleTesterModeBtn.addEventListener("click", async () => {
       isTesterBypass = !isTesterBypass;
-      localStorage.setItem(TESTER_BYPASS_KEY, String(isTesterBypass));
+      try { localStorage.setItem(TESTER_BYPASS_KEY, String(isTesterBypass)); } catch {}
       updateTesterUI();
       if (isTesterBypass) {
         await clearThisDeviceLock(true);

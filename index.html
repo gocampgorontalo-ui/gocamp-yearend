@@ -17,7 +17,8 @@
       overflow-x: hidden;
     }
 
-    #introOverlay {
+    #introOverlay,
+    #thankYouOverlay {
       position: fixed;
       inset: 0;
       z-index: 9999;
@@ -32,7 +33,17 @@
       overflow: hidden;
       transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    #introOverlay.hide-splash {
+    #thankYouOverlay {
+      display: none;
+      opacity: 0;
+      z-index: 10000;
+    }
+    #thankYouOverlay.show-thanks {
+      opacity: 1;
+      transform: scale(1);
+    }
+    #introOverlay.hide-splash,
+    #thankYouOverlay.hide-splash {
       opacity: 0;
       transform: scale(1.05);
       pointer-events: none;
@@ -102,6 +113,15 @@
       background: linear-gradient(90deg, #f59e0b, #f472b6);
       border-radius: 999px;
       animation: loadBar 4.7s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+    .thanks-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #34d399, #fde68a, #f472b6);
+      border-radius: 999px;
+    }
+    .thanks-progress-bar.running {
+      animation: loadBar 5s linear forwards;
     }
     .splash-enter-btn {
       background: linear-gradient(135deg, #f59e0b, #ec4899);
@@ -379,13 +399,27 @@
 <body>
   <div id="introOverlay">
     <div class="splash-particles" id="splashParticles"></div>
-    <div class="splash-badge">✨ YearEnd 2026 ✨</div>
+    <div class="splash-badge">✨ YEAR-END 2026 ✨</div>
     <h1 class="splash-title">GoCamp Gorontalo</h1>
     <p class="splash-sub">Year-End &amp; Fostering Friendship<br />Century Beach Resort • 26 Desember 2026</p>
     <div class="splash-progress-wrap">
       <div class="splash-progress-bar"></div>
     </div>
     <button type="button" class="splash-enter-btn" id="enterFormBtn">Buka Formulir Pendaftaran 🔊</button>
+  </div>
+
+  <div id="thankYouOverlay">
+    <div class="splash-particles" id="thanksParticles"></div>
+    <div class="splash-badge">🎉 PENDAFTARAN BERHASIL 🎉</div>
+    <h1 class="splash-title">Terima Kasih Partisipasinya!</h1>
+    <p class="splash-sub" id="thanksSubText">
+      Data pendaftaranmu untuk <strong>GoCamp Gorontalo Year-End</strong> telah tersimpan.<br />
+      Sampai jumpa di Century Beach Resort • 26 Desember 2026!
+    </p>
+    <div class="splash-progress-wrap">
+      <div class="thanks-progress-bar" id="thanksProgressBar"></div>
+    </div>
+    <button type="button" class="splash-enter-btn" id="closeThanksBtn">Kembali Sekarang</button>
   </div>
 
   <button type="button" class="sound-toggle-btn" id="soundToggleBtn" title="Matikan/Nyalakan Efek Suara">
@@ -403,7 +437,7 @@
         <div style="font-size: 0.92rem; line-height: 1.6; color: #374151;">
           <strong>Waktu Acara:</strong> 26 Desember 2026<br />
           <strong>Lokasi:</strong> Century Beach Resort, Gorontalo<br />
-          <strong>Catatan Privasi:</strong> Form terpakai 2SV &amp; Lock 1 Perangkat = 1 Pendaftaran.
+          <strong>Catatan :</strong> 1 Perangkat = 1 Pendaftaran.
         </div>
       </div>
     </div>
@@ -411,7 +445,7 @@
     <div class="counter-box reveal-item delay-2" id="counterBox">
       <div>
         <strong>Jumlah Player Sudah Mengisi Form</strong>
-        <div style="font-size: 0.84rem; color: #6b7280;">Realtime Player</div>
+        <div style="font-size: 0.84rem; color: #6b7280;">Realtime</div>
       </div>
       <div class="counter-number" id="publicPlayerCount">0</div>
     </div>
@@ -517,7 +551,7 @@
       <div id="saweriaBox" class="saweria-box" style="display: none;">
         <strong>Terima Kasih Atas Dukunganmu untuk GoCamp Gorontalo!</strong>
         <p style="margin: 6px 0 0; font-size: 0.92rem;">
-          Mengarahkan ke Saweria resmi GoCamp Gorontalo... Jika tidak terbuka otomatis, klik tombol di bawah:
+          Halaman Saweria resmi GoCamp Gorontalo sudah dibuka di tab baru. Jika belum terbuka, klik tombol di bawah:
         </p>
         <a id="saweriaLink" class="saweria-btn" href="https://saweria.co/GoCamp" target="_blank" rel="noopener noreferrer">
           Buka Saweria GoCamp Gorontalo
@@ -581,18 +615,23 @@
 
   <script>
     (function () {
-      const particleContainer = document.getElementById("splashParticles");
-      for (let i = 0; i < 22; i++) {
-        const dot = document.createElement("span");
-        dot.className = "particle";
-        const size = Math.random() * 7 + 3;
-        dot.style.width = size + "px";
-        dot.style.height = size + "px";
-        dot.style.left = Math.random() * 100 + "%";
-        dot.style.animationDuration = (Math.random() * 4 + 3.5) + "s";
-        dot.style.animationDelay = (Math.random() * 2) + "s";
-        particleContainer.appendChild(dot);
+      function spawnParticles(containerEl) {
+        if (!containerEl) return;
+        for (let i = 0; i < 22; i++) {
+          const dot = document.createElement("span");
+          dot.className = "particle";
+          const size = Math.random() * 7 + 3;
+          dot.style.width = size + "px";
+          dot.style.height = size + "px";
+          dot.style.left = Math.random() * 100 + "%";
+          dot.style.animationDuration = (Math.random() * 4 + 3.5) + "s";
+          dot.style.animationDelay = (Math.random() * 2) + "s";
+          containerEl.appendChild(dot);
+        }
       }
+
+      spawnParticles(document.getElementById("splashParticles"));
+      spawnParticles(document.getElementById("thanksParticles"));
 
       let audioCtx = null;
       let soundEnabled = true;
@@ -684,6 +723,58 @@
       setTimeout(() => {
         dismissSplash(false);
       }, 5000);
+
+      // Animasi layar terima kasih 5 detik setelah berhasil daftar
+      const thankYouOverlay = document.getElementById("thankYouOverlay");
+      const thanksProgressBar = document.getElementById("thanksProgressBar");
+      const closeThanksBtn = document.getElementById("closeThanksBtn");
+      const thanksSubText = document.getElementById("thanksSubText");
+      let thanksTimer = null;
+
+      function hideThankYouOverlay() {
+        if (thanksTimer) {
+          clearTimeout(thanksTimer);
+          thanksTimer = null;
+        }
+        thankYouOverlay.classList.remove("show-thanks");
+        thankYouOverlay.classList.add("hide-splash");
+        setTimeout(() => {
+          thankYouOverlay.style.display = "none";
+          thankYouOverlay.classList.remove("hide-splash");
+          thanksProgressBar.classList.remove("running");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }, 750);
+      }
+
+      window.showThankYouAnimation = function (robloxUsername = "") {
+        if (thanksTimer) {
+          clearTimeout(thanksTimer);
+          thanksTimer = null;
+        }
+        if (robloxUsername) {
+          const safeUser = document.createElement("span");
+          safeUser.textContent = robloxUsername;
+          thanksSubText.innerHTML =
+            `Terima kasih <strong>${safeUser.innerHTML}</strong>! Pendaftaranmu untuk <strong>GoCamp Gorontalo Year-End</strong> telah tersimpan.<br />Sampai jumpa di Century Beach Resort • 26 Desember 2026!`;
+        }
+        thankYouOverlay.classList.remove("hide-splash");
+        thankYouOverlay.style.display = "flex";
+        thanksProgressBar.classList.remove("running");
+        void thanksProgressBar.offsetWidth;
+        thanksProgressBar.classList.add("running");
+
+        requestAnimationFrame(() => {
+          thankYouOverlay.classList.add("show-thanks");
+        });
+
+        thanksTimer = setTimeout(() => {
+          hideThankYouOverlay();
+        }, 5000);
+      };
+
+      closeThanksBtn.addEventListener("click", () => {
+        hideThankYouOverlay();
+      });
 
       const unlockFirstGesture = () => {
         ensureAudioContext();
@@ -970,7 +1061,6 @@
       }
     }
 
-    // Listener realtime utama untuk visitor maupun admin
     onSnapshot(
       configDocRef,
       { includeMetadataChanges: true },
@@ -1410,6 +1500,20 @@
         return;
       }
 
+      let saweriaWindow = null;
+      if (willDonate) {
+        try {
+          saweriaWindow = window.open("about:blank", "_blank");
+          if (saweriaWindow && saweriaWindow.document) {
+            saweriaWindow.document.title = "Mengarahkan ke Saweria GoCamp...";
+            saweriaWindow.document.body.innerHTML =
+              '<p style="font-family:sans-serif;padding:24px;text-align:center;">Menyimpan pendaftaran &amp; membuka Saweria GoCamp Gorontalo...</p>';
+          }
+        } catch {
+          saweriaWindow = null;
+        }
+      }
+
       lastSubmitTimestamp = now;
       submitBtn.disabled = true;
       submitBtn.textContent = "Menyimpan...";
@@ -1476,14 +1580,22 @@
             '<p class="msg-ok">[Mode Tester] Pendaftaran berhasil! Silakan uji daftar lagi jika diperlukan.</p>';
         }
 
+        window.showThankYouAnimation?.(robloxUsername);
+
         if (willDonate) {
           saweriaBox.style.display = "block";
-          setTimeout(() => {
-            window.open(SAWERIA_URL, "_blank", "noopener,noreferrer");
-          }, 900);
+          if (saweriaWindow && !saweriaWindow.closed) {
+            saweriaWindow.opener = null;
+            saweriaWindow.location.replace(SAWERIA_URL);
+          } else {
+            window.location.assign(SAWERIA_URL);
+          }
         }
       } catch (err) {
         console.error("Submit error:", err);
+        if (saweriaWindow && !saweriaWindow.closed) {
+          try { saweriaWindow.close(); } catch {}
+        }
         statusMsg.innerHTML = '<p class="msg-err">Gagal menyimpan pendaftaran. Periksa konfigurasi &amp; Rules Firestore.</p>';
         window.gocampSFX?.error();
         submitBtn.disabled = false;

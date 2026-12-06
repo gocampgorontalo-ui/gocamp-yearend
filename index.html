@@ -961,8 +961,8 @@
     }
 
     function updateCounterDisplay() {
-      const displayed = overrideCount !== null && overrideCount !== undefined ? overrideCount : realCount;
-      const nextVal = String(displayed);
+      const displayed = typeof overrideCount === "number" ? overrideCount : realCount;
+      const nextVal = String(Math.max(0, Number(displayed) || 0));
       if (publicPlayerCountEl.textContent !== nextVal) {
         publicPlayerCountEl.textContent = nextVal;
         publicPlayerCountEl.classList.add("counter-bump");
@@ -970,41 +970,53 @@
       }
     }
 
-    onSnapshot(configDocRef, async (snap) => {
-      if (snap.exists()) {
-        const d = snap.data();
-        overrideCount = typeof d.override_count === "number" ? d.override_count : null;
-        if (typeof d.real_count === "number" && !isAdmin) {
-          realCount = d.real_count;
-        }
-        globalTesterMode = Boolean(d.global_tester_mode);
-        if (!globalTesterMode) {
+    // Listener realtime utama untuk visitor maupun admin
+    onSnapshot(
+      configDocRef,
+      { includeMetadataChanges: true },
+      async (snap) => {
+        if (snap.exists()) {
+          const d = snap.data();
+          overrideCount = typeof d.override_count === "number" ? d.override_count : null;
+          if (typeof d.real_count === "number") {
+            realCount = d.real_count;
+          }
+          globalTesterMode = Boolean(d.global_tester_mode);
+          if (!globalTesterMode) {
+            sessionTesterEnabled = false;
+          }
+          kickedDevices = Array.isArray(d.kicked_devices) ? d.kicked_devices : [];
+          activeLockedDevices = Array.isArray(d.active_locked_devices) ? d.active_locked_devices : [];
+        } else {
+          realCount = 0;
+          overrideCount = null;
+          globalTesterMode = false;
           sessionTesterEnabled = false;
+          kickedDevices = [];
+          activeLockedDevices = [];
         }
-        kickedDevices = Array.isArray(d.kicked_devices) ? d.kicked_devices : [];
-        activeLockedDevices = Array.isArray(d.active_locked_devices) ? d.active_locked_devices : [];
-      } else {
-        realCount = 0;
-        overrideCount = null;
-        globalTesterMode = false;
-        sessionTesterEnabled = false;
-        kickedDevices = [];
-        activeLockedDevices = [];
-      }
 
-      updateCounterDisplay();
-      await syncDeviceLockLayer();
-    });
+        updateCounterDisplay();
+        await syncDeviceLockLayer();
+      },
+      (err) => {
+        console.error("Config snapshot error:", err);
+      }
+    );
 
     function startAdminPlayersListener() {
       if (unsubscribePlayers) unsubscribePlayers();
       const qPlayers = query(playersCol, orderBy("created_at", "desc"));
-      unsubscribePlayers = onSnapshot(qPlayers, (snapshot) => {
-        realCount = snapshot.size;
+      unsubscribePlayers = onSnapshot(qPlayers, async (snapshot) => {
+        const latestSize = snapshot.size;
         playersList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-        updateCounterDisplay();
         if (isAdmin) {
+          realCount = latestSize;
+          updateCounterDisplay();
           renderAdminTable();
+          try {
+            await setDoc(configDocRef, { real_count: latestSize }, { merge: true });
+          } catch {}
         }
       });
     }

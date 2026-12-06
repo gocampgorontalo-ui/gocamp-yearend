@@ -30,7 +30,7 @@
       text-align: center;
       color: #fff;
       padding: 24px;
-      overflow: hidden;
+      overflow-y: auto;
       transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
     }
     #thankYouOverlay {
@@ -89,21 +89,96 @@
       animation: popIn 0.85s cubic-bezier(0.34, 1.56, 0.64, 1) forwards, shimmerText 3s linear infinite;
     }
     .splash-sub {
-      margin: 10px 0 24px;
+      margin: 10px 0 18px;
       font-size: 1rem;
       color: #fce7f3;
-      max-width: 440px;
+      max-width: 460px;
       line-height: 1.5;
       opacity: 0;
       animation: fadeSlideUp 0.8s ease 0.25s forwards;
     }
+
+    /* Blok Sponsor Usaha di bawah deskripsi animasi awal & animasi terima kasih */
+    .sponsor-showcase {
+      position: relative;
+      z-index: 2;
+      width: min(520px, 92vw);
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      opacity: 0;
+      animation: fadeSlideUp 0.8s ease 0.3s forwards;
+    }
+    .sponsor-label {
+      font-size: 0.74rem;
+      font-weight: 800;
+      letter-spacing: 1.1px;
+      text-transform: uppercase;
+      color: #fde68a;
+      margin-bottom: 10px;
+    }
+    .sponsor-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+    }
+    .sponsor-card {
+      background: rgba(17, 24, 39, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .sponsor-card:hover {
+      transform: translateY(-2px);
+      border-color: #fde68a;
+    }
+    .sponsor-icon-frame {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      font-size: 1.55rem;
+      color: #be185d;
+    }
+    .sponsor-icon-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .sponsor-name {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+    .sponsor-tag {
+      font-size: 0.68rem;
+      color: #fbcfe8;
+      opacity: 0.9;
+    }
+
     .splash-progress-wrap {
       width: min(280px, 75vw);
       height: 6px;
       background: rgba(255, 255, 255, 0.2);
       border-radius: 999px;
       overflow: hidden;
-      margin-bottom: 22px;
+      margin-bottom: 18px;
       opacity: 0;
       animation: fadeSlideUp 0.6s ease 0.35s forwards;
     }
@@ -402,6 +477,12 @@
     <div class="splash-badge">✨ YEAR-END 2026 ✨</div>
     <h1 class="splash-title">GoCamp Gorontalo</h1>
     <p class="splash-sub">Year-End &amp; Fostering Friendship<br />Century Beach Resort • 26 Desember 2026</p>
+
+    <div class="sponsor-showcase" id="introSponsorShowcase">
+      <div class="sponsor-label">🤝 Didukung Oleh Sponsor Usaha</div>
+      <div class="sponsor-grid" id="introSponsorGrid"></div>
+    </div>
+
     <div class="splash-progress-wrap">
       <div class="splash-progress-bar"></div>
     </div>
@@ -416,6 +497,12 @@
       Data pendaftaranmu untuk <strong>GoCamp Gorontalo Year-End</strong> telah tersimpan.<br />
       Sampai jumpa di Century Beach Resort • 26 Desember 2026!
     </p>
+
+    <div class="sponsor-showcase" id="thanksSponsorShowcase">
+      <div class="sponsor-label">🤝 Didukung Oleh Sponsor Usaha</div>
+      <div class="sponsor-grid" id="thanksSponsorGrid"></div>
+    </div>
+
     <div class="splash-progress-wrap">
       <div class="thanks-progress-bar" id="thanksProgressBar"></div>
     </div>
@@ -615,6 +702,82 @@
 
   <script>
     (function () {
+      // Daftar sponsor usaha yang tampil di bawah deskripsi animasi awal dan animasi terima kasih
+      const SPONSORS_LIST = [
+        {
+          name: "Sponsor Usaha 1",
+          role: "Sponsor Resmi",
+          logoUrl: "https://ibb.co.com/TDVF7hVr",
+          fallbackEmoji: "🏪"
+        },
+        {
+          name: "Sponsor Usaha 2",
+          role: "Partner Usaha",
+          logoUrl: "https://ibb.co.com/23Nmh2SX",
+          fallbackEmoji: "☕"
+        }
+      ];
+
+      function buildSponsorCard(sp) {
+        const card = document.createElement("div");
+        card.className = "sponsor-card";
+
+        const frame = document.createElement("div");
+        frame.className = "sponsor-icon-frame";
+
+        const fallbackEl = document.createElement("span");
+        fallbackEl.textContent = sp.fallbackEmoji || "🏢";
+
+        if (sp.logoUrl && String(sp.logoUrl).trim() !== "") {
+          const img = document.createElement("img");
+          img.src = String(sp.logoUrl).trim();
+          img.alt = "Icon " + (sp.name || "Sponsor");
+          img.loading = "lazy";
+          img.onerror = () => {
+            img.remove();
+            frame.appendChild(fallbackEl);
+          };
+          frame.appendChild(img);
+        } else {
+          frame.appendChild(fallbackEl);
+        }
+
+        const nameEl = document.createElement("div");
+        nameEl.className = "sponsor-name";
+        nameEl.textContent = sp.name || "Usaha Sponsor";
+
+        const tagEl = document.createElement("div");
+        tagEl.className = "sponsor-tag";
+        tagEl.textContent = sp.role || "Sponsor";
+
+        card.appendChild(frame);
+        card.appendChild(nameEl);
+        card.appendChild(tagEl);
+        return card;
+      }
+
+      function renderSponsorsInto(showcaseEl, gridEl) {
+        if (!showcaseEl || !gridEl) return;
+        if (!Array.isArray(SPONSORS_LIST) || SPONSORS_LIST.length === 0) {
+          showcaseEl.style.display = "none";
+          return;
+        }
+        showcaseEl.style.display = "block";
+        gridEl.innerHTML = "";
+        SPONSORS_LIST.forEach((sp) => {
+          gridEl.appendChild(buildSponsorCard(sp));
+        });
+      }
+
+      renderSponsorsInto(
+        document.getElementById("introSponsorShowcase"),
+        document.getElementById("introSponsorGrid")
+      );
+      renderSponsorsInto(
+        document.getElementById("thanksSponsorShowcase"),
+        document.getElementById("thanksSponsorGrid")
+      );
+
       function spawnParticles(containerEl) {
         if (!containerEl) return;
         for (let i = 0; i < 22; i++) {

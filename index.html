@@ -102,7 +102,7 @@
       width: 0%;
       background: linear-gradient(90deg, #f59e0b, #f472b6);
       border-radius: 999px;
-      animation: loadBar 2.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+      animation: loadBar 4.7s cubic-bezier(0.4, 0, 0.2, 1) forwards;
     }
     .splash-enter-btn {
       background: linear-gradient(135deg, #f59e0b, #ec4899);
@@ -384,7 +384,7 @@
   <!-- ================= ANIMASI PEMBUKA (SPLASH SCREEN) ================= -->
   <div id="introOverlay">
     <div class="splash-particles" id="splashParticles"></div>
-    <div class="splash-badge">✨ Special Event 2026 ✨</div>
+    <div class="splash-badge">✨ YearEnd 2026 ✨</div>
     <h1 class="splash-title">GoCamp Gorontalo</h1>
     <p class="splash-sub">Year-End &amp; Fostering Friendship<br />Century Beach Resort • 26 Desember 2026</p>
     <div class="splash-progress-wrap">
@@ -409,7 +409,7 @@
         <div style="font-size: 0.92rem; line-height: 1.6; color: #374151;">
           <strong>Waktu Acara:</strong> 26 Desember 2026<br />
           <strong>Lokasi:</strong> Century Beach Resort, Gorontalo<br />
-          <strong>Catatan Privasi:</strong> Form terpakai 2SV &amp; 1 Device = 1 Pendaftaran.
+          <strong>Catatan Privasi:</strong> Form terpakai 2SV &amp; Sekali Daftar.
         </div>
       </div>
     </div>
@@ -701,7 +701,7 @@
       // Otomatis masuk ke form setelah 2.5 detik jika user tidak menekan tombol
       setTimeout(() => {
         dismissSplash(false);
-      }, 2500);
+      }, 5000);
 
       // Buka kunci audio pada sentuhan/klik pertama di mana saja jika auto-dismiss terjadi
       const unlockFirstGesture = () => {

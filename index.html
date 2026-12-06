@@ -377,7 +377,6 @@
   </style>
 </head>
 <body>
-  <!-- ================= ANIMASI PEMBUKA (SPLASH SCREEN) ================= -->
   <div id="introOverlay">
     <div class="splash-particles" id="splashParticles"></div>
     <div class="splash-badge">✨ YearEnd 2026 ✨</div>
@@ -749,6 +748,7 @@
       setDoc,
       arrayUnion,
       arrayRemove,
+      increment,
       query,
       orderBy,
       onSnapshot,
@@ -984,6 +984,8 @@
         kickedDevices = Array.isArray(d.kicked_devices) ? d.kicked_devices : [];
         activeLockedDevices = Array.isArray(d.active_locked_devices) ? d.active_locked_devices : [];
       } else {
+        realCount = 0;
+        overrideCount = null;
         globalTesterMode = false;
         sessionTesterEnabled = false;
         kickedDevices = [];
@@ -1430,8 +1432,7 @@
             active_locked_devices: bypassNow ? [] : [currentDeviceId]
           });
         } else {
-          const prevCount = typeof cfgSnap.data().real_count === "number" ? cfgSnap.data().real_count : 0;
-          const cfgPatch = { real_count: prevCount + 1 };
+          const cfgPatch = { real_count: increment(1) };
           if (!bypassNow && currentDeviceId) {
             cfgPatch.active_locked_devices = arrayUnion(currentDeviceId);
             cfgPatch.kicked_devices = arrayRemove(currentDeviceId);

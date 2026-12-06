@@ -551,7 +551,7 @@
       <div id="saweriaBox" class="saweria-box" style="display: none;">
         <strong>Terima Kasih Atas Dukunganmu untuk GoCamp Gorontalo!</strong>
         <p style="margin: 6px 0 0; font-size: 0.92rem;">
-          Halaman Saweria resmi GoCamp Gorontalo sudah dibuka di tab baru. Jika belum terbuka, klik tombol di bawah:
+          Halaman Saweria resmi GoCamp Gorontalo akan dibuka setelah animasi terima kasih selesai. Jika belum terbuka, klik tombol di bawah:
         </p>
         <a id="saweriaLink" class="saweria-btn" href="https://saweria.co/GoCamp" target="_blank" rel="noopener noreferrer">
           Buka Saweria GoCamp Gorontalo
@@ -724,18 +724,21 @@
         dismissSplash(false);
       }, 5000);
 
-      // Animasi layar terima kasih 5 detik setelah berhasil daftar
       const thankYouOverlay = document.getElementById("thankYouOverlay");
       const thanksProgressBar = document.getElementById("thanksProgressBar");
       const closeThanksBtn = document.getElementById("closeThanksBtn");
       const thanksSubText = document.getElementById("thanksSubText");
       let thanksTimer = null;
+      let onThanksFinishCallback = null;
 
       function hideThankYouOverlay() {
         if (thanksTimer) {
           clearTimeout(thanksTimer);
           thanksTimer = null;
         }
+        const cb = onThanksFinishCallback;
+        onThanksFinishCallback = null;
+
         thankYouOverlay.classList.remove("show-thanks");
         thankYouOverlay.classList.add("hide-splash");
         setTimeout(() => {
@@ -743,14 +746,19 @@
           thankYouOverlay.classList.remove("hide-splash");
           thanksProgressBar.classList.remove("running");
           window.scrollTo({ top: 0, behavior: "smooth" });
+          if (typeof cb === "function") {
+            cb();
+          }
         }, 750);
       }
 
-      window.showThankYouAnimation = function (robloxUsername = "") {
+      window.showThankYouAnimation = function (robloxUsername = "", onFinish = null) {
         if (thanksTimer) {
           clearTimeout(thanksTimer);
           thanksTimer = null;
         }
+        onThanksFinishCallback = typeof onFinish === "function" ? onFinish : null;
+
         if (robloxUsername) {
           const safeUser = document.createElement("span");
           safeUser.textContent = robloxUsername;
@@ -1500,20 +1508,6 @@
         return;
       }
 
-      let saweriaWindow = null;
-      if (willDonate) {
-        try {
-          saweriaWindow = window.open("about:blank", "_blank");
-          if (saweriaWindow && saweriaWindow.document) {
-            saweriaWindow.document.title = "Mengarahkan ke Saweria GoCamp...";
-            saweriaWindow.document.body.innerHTML =
-              '<p style="font-family:sans-serif;padding:24px;text-align:center;">Menyimpan pendaftaran &amp; membuka Saweria GoCamp Gorontalo...</p>';
-          }
-        } catch {
-          saweriaWindow = null;
-        }
-      }
-
       lastSubmitTimestamp = now;
       submitBtn.disabled = true;
       submitBtn.textContent = "Menyimpan...";
@@ -1580,22 +1574,20 @@
             '<p class="msg-ok">[Mode Tester] Pendaftaran berhasil! Silakan uji daftar lagi jika diperlukan.</p>';
         }
 
-        window.showThankYouAnimation?.(robloxUsername);
-
         if (willDonate) {
           saweriaBox.style.display = "block";
-          if (saweriaWindow && !saweriaWindow.closed) {
-            saweriaWindow.opener = null;
-            saweriaWindow.location.replace(SAWERIA_URL);
-          } else {
-            window.location.assign(SAWERIA_URL);
-          }
         }
+
+        window.showThankYouAnimation?.(robloxUsername, () => {
+          if (willDonate) {
+            const opened = window.open(SAWERIA_URL, "_blank", "noopener,noreferrer");
+            if (!opened) {
+              window.location.assign(SAWERIA_URL);
+            }
+          }
+        });
       } catch (err) {
         console.error("Submit error:", err);
-        if (saweriaWindow && !saweriaWindow.closed) {
-          try { saweriaWindow.close(); } catch {}
-        }
         statusMsg.innerHTML = '<p class="msg-err">Gagal menyimpan pendaftaran. Periksa konfigurasi &amp; Rules Firestore.</p>';
         window.gocampSFX?.error();
         submitBtn.disabled = false;

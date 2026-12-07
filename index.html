@@ -98,7 +98,6 @@
       animation: fadeSlideUp 0.8s ease 0.25s forwards;
     }
 
-    /* Sponsor Usaha bersih tanpa frame: judul -> logo besar -> nama usaha -> deskripsi */
     .sponsor-showcase {
       position: relative;
       z-index: 2;
@@ -108,7 +107,7 @@
       animation: fadeSlideUp 0.8s ease 0.3s forwards;
     }
     .sponsor-label {
-      font-size: 0.76rem;
+      font-size: 0.9rem;
       font-weight: 800;
       letter-spacing: 0.6px;
       color: #fde68a;
@@ -172,7 +171,7 @@
       width: 0%;
       background: linear-gradient(90deg, #f59e0b, #f472b6);
       border-radius: 999px;
-      animation: loadBar 4.7s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+      animation: loadBar 10s cubic-bezier(0.4, 0, 0.2, 1) forwards;
     }
     .thanks-progress-bar {
       height: 100%;
@@ -692,13 +691,13 @@
         {
           name: "DURADERA",
           description: "",
-          logoUrl: "https://i.ibb.co.com/60BS8cMg/duradera.png",
+          logoUrl: "https://www.3dgifmaker.com/i/DbiR8747p16.gif",
           fallbackEmoji: "🏪"
         },
         {
           name: "touch. Coffee",
           description: "",
-          logoUrl: "https://i.ibb.co.com/WpySSqVb/touch.png",
+          logoUrl: "https://www.3dgifmaker.com/i/TBqWDPTnhMv.gif",
           fallbackEmoji: "☕"
         }
       ];
@@ -871,7 +870,7 @@
 
       setTimeout(() => {
         dismissSplash(false);
-      }, 5000);
+      }, 10000);
 
       const thankYouOverlay = document.getElementById("thankYouOverlay");
       const thanksProgressBar = document.getElementById("thanksProgressBar");
@@ -898,7 +897,7 @@
           if (typeof cb === "function") {
             cb();
           }
-        }, 750);
+        }, 10000);
       }
 
       window.showThankYouAnimation = function (robloxUsername = "", onFinish = null) {
@@ -1386,6 +1385,7 @@
         showAdminNotice(`${kickName} telah di-kick dan lock perangkatnya dibuka secara realtime.`);
       }
     });
+    
 
     document.getElementById("loginAdminBtn").addEventListener("click", async () => {
       const email = document.getElementById("adminEmailInput").value.trim();

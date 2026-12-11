@@ -1043,7 +1043,7 @@
     const toggleTesterModeBtn = document.getElementById("toggleTesterModeBtn");
     saweriaLink.href = SAWERIA_URL;
 
-    const DEVICE_ID_KEY = "gocamp_device_uid_v2_2026";
+    const DEVICE_ID_KEY = "gocamp_device_uid_2026";
     const DEVICE_LOCK_KEY = "gocamp_device_registered_2026";
     const TESTER_SESSION_KEY = "gocamp_tester_session_2026";
 
@@ -1054,7 +1054,6 @@
       return Boolean(globalTesterMode && sessionTesterEnabled);
     }
 
-    // Menghasilkan ID unik per perangkat (bukan hash spesifikasi yang rawan collision antar HP serupa)
     function generateUniqueDeviceId() {
       if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
         return "dev_" + crypto.randomUUID().replace(/-/g, "");
@@ -1115,7 +1114,7 @@
         getCookie(DEVICE_ID_KEY) ||
         (await readFromIndexedDB(DEVICE_ID_KEY));
 
-      if (!id || !id.startsWith("dev_") || id.length < 12) {
+      if (!id || !id.startsWith("dev_") || id.length < 6) {
         id = generateUniqueDeviceId();
       }
 
@@ -1196,17 +1195,9 @@
       const storedLock = await readStoredLock();
       const isServerLocked = Boolean(currentDeviceId && activeLockedDevices.includes(currentDeviceId));
 
-      // Perangkat dianggap terdaftar jika memang memiliki lock lokal dari pendaftaran sebelumnya
-      // atau ID uniknya tercatat di active_locked_devices
-      if (storedLock && isServerLocked) {
-        applyFormLockedState(true, storedLock);
-      } else if (storedLock && activeLockedDevices.length === 0) {
-        applyFormLockedState(true, storedLock);
-      } else if (isServerLocked && storedLock) {
-        applyFormLockedState(true, storedLock);
-      } else if (isServerLocked && !storedLock) {
-        // Jika ID server ada tanpa lock lokal, tetap hormati lock server namun tampilkan status jelas
-        applyFormLockedState(true, "Terdaftar");
+      // Perangkat terkunci jika sudah memiliki lock lokal atau tercatat di active_locked_devices
+      if (storedLock || isServerLocked) {
+        applyFormLockedState(true, storedLock || "Terdaftar");
       } else {
         applyFormLockedState(false);
       }

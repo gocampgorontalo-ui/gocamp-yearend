@@ -686,7 +686,6 @@
 
   <script>
     (function () {
-      // Isi logoUrl dengan direct image URL (contoh: https://i.ibb.co.com/... atau https://.../logo.png)
       const SPONSORS_LIST = [
         {
           name: "DURADERA",
@@ -897,7 +896,7 @@
           if (typeof cb === "function") {
             cb();
           }
-        }, 10000);
+        }, 750);
       }
 
       window.showThankYouAnimation = function (robloxUsername = "", onFinish = null) {
@@ -1044,7 +1043,7 @@
     const toggleTesterModeBtn = document.getElementById("toggleTesterModeBtn");
     saweriaLink.href = SAWERIA_URL;
 
-    const DEVICE_ID_KEY = "gocamp_device_uid_2026";
+    const DEVICE_ID_KEY = "gocamp_device_uid_v2_2026";
     const DEVICE_LOCK_KEY = "gocamp_device_registered_2026";
     const TESTER_SESSION_KEY = "gocamp_tester_session_2026";
 
@@ -1055,20 +1054,13 @@
       return Boolean(globalTesterMode && sessionTesterEnabled);
     }
 
-    function generateDeviceFingerprint() {
-      const raw = [
-        navigator.userAgent,
-        navigator.language,
-        screen.width + "x" + screen.height,
-        screen.colorDepth || "",
-        Intl.DateTimeFormat().resolvedOptions().timeZone || ""
-      ].join("|");
-      let hash = 0;
-      for (let i = 0; i < raw.length; i++) {
-        hash = ((hash << 5) - hash) + raw.charCodeAt(i);
-        hash |= 0;
+    // Menghasilkan ID unik per perangkat (bukan hash spesifikasi yang rawan collision antar HP serupa)
+    function generateUniqueDeviceId() {
+      if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+        return "dev_" + crypto.randomUUID().replace(/-/g, "");
       }
-      return "dev_" + Math.abs(hash).toString(36);
+      const randPart = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+      return "dev_" + randPart;
     }
 
     function setCookie(name, value, days) {
@@ -1082,14 +1074,21 @@
     }
 
     function saveToIndexedDB(key, val) {
-      try {
-        const req = indexedDB.open("gocamp_lock_db", 1);
-        req.onupgradeneeded = () => req.result.createObjectStore("kv");
-        req.onsuccess = () => {
-          const tx = req.result.transaction("kv", "readwrite");
-          tx.objectStore("kv").put(val, key);
-        };
-      } catch {}
+      return new Promise((resolve) => {
+        try {
+          const req = indexedDB.open("gocamp_lock_db", 1);
+          req.onupgradeneeded = () => req.result.createObjectStore("kv");
+          req.onsuccess = () => {
+            const tx = req.result.transaction("kv", "readwrite");
+            tx.objectStore("kv").put(val, key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          };
+          req.onerror = () => resolve(false);
+        } catch {
+          resolve(false);
+        }
+      });
     }
 
     function readFromIndexedDB(key) {
@@ -1111,13 +1110,18 @@
     }
 
     async function getOrCreateDeviceId() {
-      let id = localStorage.getItem(DEVICE_ID_KEY) || getCookie(DEVICE_ID_KEY) || (await readFromIndexedDB(DEVICE_ID_KEY));
-      if (!id || !id.startsWith("dev_")) {
-        id = generateDeviceFingerprint();
+      let id =
+        localStorage.getItem(DEVICE_ID_KEY) ||
+        getCookie(DEVICE_ID_KEY) ||
+        (await readFromIndexedDB(DEVICE_ID_KEY));
+
+      if (!id || !id.startsWith("dev_") || id.length < 12) {
+        id = generateUniqueDeviceId();
       }
-      localStorage.setItem(DEVICE_ID_KEY, id);
+
+      try { localStorage.setItem(DEVICE_ID_KEY, id); } catch {}
       setCookie(DEVICE_ID_KEY, id, 365);
-      saveToIndexedDB(DEVICE_ID_KEY, id);
+      await saveToIndexedDB(DEVICE_ID_KEY, id);
       return id;
     }
 
@@ -1162,9 +1166,9 @@
 
     async function persistDeviceLock(username) {
       const lockValue = username || "Terdaftar";
-      localStorage.setItem(DEVICE_LOCK_KEY, lockValue);
+      try { localStorage.setItem(DEVICE_LOCK_KEY, lockValue); } catch {}
       setCookie(DEVICE_LOCK_KEY, lockValue, 365);
-      saveToIndexedDB(DEVICE_LOCK_KEY, lockValue);
+      await saveToIndexedDB(DEVICE_LOCK_KEY, lockValue);
       applyFormLockedState(!isBypassActive(), lockValue);
     }
 
@@ -1183,17 +1187,26 @@
         return;
       }
 
-      const isKicked = currentDeviceId && kickedDevices.includes(currentDeviceId);
+      const isKicked = Boolean(currentDeviceId && kickedDevices.includes(currentDeviceId));
       if (isKicked) {
         await clearDeviceLock();
         return;
       }
 
       const storedLock = await readStoredLock();
-      const isServerLocked = currentDeviceId && activeLockedDevices.includes(currentDeviceId);
+      const isServerLocked = Boolean(currentDeviceId && activeLockedDevices.includes(currentDeviceId));
 
-      if (storedLock || isServerLocked) {
-        applyFormLockedState(true, storedLock || "Terdaftar");
+      // Perangkat dianggap terdaftar jika memang memiliki lock lokal dari pendaftaran sebelumnya
+      // atau ID uniknya tercatat di active_locked_devices
+      if (storedLock && isServerLocked) {
+        applyFormLockedState(true, storedLock);
+      } else if (storedLock && activeLockedDevices.length === 0) {
+        applyFormLockedState(true, storedLock);
+      } else if (isServerLocked && storedLock) {
+        applyFormLockedState(true, storedLock);
+      } else if (isServerLocked && !storedLock) {
+        // Jika ID server ada tanpa lock lokal, tetap hormati lock server namun tampilkan status jelas
+        applyFormLockedState(true, "Terdaftar");
       } else {
         applyFormLockedState(false);
       }
@@ -1385,7 +1398,6 @@
         showAdminNotice(`${kickName} telah di-kick dan lock perangkatnya dibuka secara realtime.`);
       }
     });
-    
 
     document.getElementById("loginAdminBtn").addEventListener("click", async () => {
       const email = document.getElementById("adminEmailInput").value.trim();
@@ -1426,6 +1438,16 @@
 
     document.getElementById("unlockThisDeviceBtn").addEventListener("click", async () => {
       await clearDeviceLock();
+      if (currentDeviceId) {
+        await setDoc(
+          configDocRef,
+          {
+            active_locked_devices: arrayRemove(currentDeviceId),
+            kicked_devices: arrayUnion(currentDeviceId)
+          },
+          { merge: true }
+        );
+      }
       window.gocampSFX?.success();
       showAdminNotice("Lock perangkat ini telah dibuka.");
     });
@@ -1627,11 +1649,11 @@
       }
 
       const bypassNow = isBypassActive();
-      const isKicked = currentDeviceId && kickedDevices.includes(currentDeviceId);
+      const isKicked = Boolean(currentDeviceId && kickedDevices.includes(currentDeviceId));
 
       if (!bypassNow && !isKicked) {
         const existingLock = await readStoredLock();
-        const isServerLocked = currentDeviceId && activeLockedDevices.includes(currentDeviceId);
+        const isServerLocked = Boolean(currentDeviceId && activeLockedDevices.includes(currentDeviceId));
         if (existingLock || isServerLocked) {
           applyFormLockedState(true, existingLock || "Terdaftar");
           statusMsg.innerHTML = '<p class="msg-err">Perangkat ini sudah terdaftar dan dikunci (1 perangkat = 1 pendaftaran).</p>';
